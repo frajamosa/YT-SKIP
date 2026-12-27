@@ -2,7 +2,7 @@
 
 Extensión de Chrome, de uso personal, que salta los anuncios de video de YouTube y los patrocinios grabados dentro del video.
 
-> **BORRADOR.** El desarrollo está completo y probado en local, contra una imitación del reproductor de YouTube. Falta la prueba con anuncios y patrocinios reales en Chrome, y confirmar los pasos de instalación.
+> **Estado.** Versión 0.1.0. Todos los escenarios de la especificación se probaron en local, contra una imitación del reproductor de YouTube. Además, la persona que la usa la probó en su Chrome y funciona bien; esa prueba no revisó caso por caso, así que lo que falta comprobar en YouTube real está en «Límites conocidos».
 
 ## Qué hace
 
@@ -24,17 +24,38 @@ Extensión de Chrome, de uso personal, que salta los anuncios de video de YouTub
 
 Se instala en Chrome como extensión sin empaquetar. Necesitas Chrome 120 o superior.
 
-1. Descarga este repositorio: botón **Code** y luego **Download ZIP**, o `git clone https://github.com/frajamosa/YT-SKIP.git`.
-2. Déjalo en una carpeta que no vayas a mover ni borrar: Chrome lee la extensión desde ahí cada vez que se abre.
-3. En Chrome, abre `chrome://extensions`.
-4. Enciende el modo de desarrollador, arriba a la derecha.
-5. Pulsa el botón para cargar una extensión sin empaquetar (el primero de los que aparecen) y elige la carpeta `extension`.
-6. Fija el ícono de YT-SKIP desde el ícono de extensiones (la pieza de rompecabezas).
-7. Recarga las pestañas de YouTube que ya tenías abiertas.
+1. Descarga este repositorio. En su página de GitHub, pulsa el botón **Code** y luego **Download ZIP**, y descomprime el archivo. Si usas Git:
 
-Para actualizar: trae la versión nueva a la misma carpeta, pulsa la flecha de recargar en la tarjeta de YT-SKIP de `chrome://extensions` y recarga las pestañas de YouTube.
+   ```
+   git clone https://github.com/frajamosa/YT-SKIP.git
+   ```
 
-Más detalle, incluido cómo volver atrás: [`docs/YT-SKIP/paso-a-produccion.md`](docs/YT-SKIP/paso-a-produccion.md).
+2. Deja la carpeta en un lugar del que no la vayas a mover ni borrar: Chrome lee la extensión desde ahí cada vez que se abre.
+3. En Chrome, escribe `chrome://extensions` en la barra de direcciones y pulsa Enter.
+4. Enciende el interruptor del modo de desarrollador, arriba a la derecha. Aparece una fila de botones.
+5. Pulsa el primer botón de esa fila, el que sirve para cargar una extensión sin empaquetar, y elige la carpeta `extension` (la que contiene `manifest.json`), no la carpeta completa del repositorio. Debe aparecer una tarjeta «YT-SKIP».
+6. Si el ícono de YT-SKIP no aparece en la barra de Chrome, pulsa el ícono de extensiones (la pieza de rompecabezas) y luego el alfiler junto a YT-SKIP.
+7. Recarga las pestañas de YouTube que ya tenías abiertas: Chrome no pone la extensión en páginas cargadas antes de instalarla.
+
+![Página de extensiones con el modo de desarrollador encendido, la fila de botones y la tarjeta de YT-SKIP](docs/YT-SKIP/img/pagina-extensiones.png)
+
+*Imagen tomada en un Chromium de pruebas (versión 159, en español). En tu Chrome el texto de los botones puede ser otro; la posición es la misma.*
+
+Para comprobar que quedó bien, pulsa el ícono de YT-SKIP: se abre una ventana pequeña que dice «Activa».
+
+### Actualizar
+
+1. Trae la versión nueva a la misma carpeta: descárgala otra vez y reemplaza el contenido o, con Git, ejecuta `git pull` dentro de ella.
+2. En `chrome://extensions`, pulsa la flecha circular en la tarjeta de YT-SKIP.
+3. Recarga las pestañas de YouTube abiertas.
+
+Tu elección de activa o en pausa se conserva.
+
+### Quitar
+
+En `chrome://extensions`, pulsa el botón de quitar en la tarjeta de YT-SKIP. Después puedes borrar la carpeta.
+
+Más detalle, incluido cómo volver a una versión anterior: [`docs/YT-SKIP/paso-a-produccion.md`](docs/YT-SKIP/paso-a-produccion.md).
 
 ## Uso
 
@@ -65,7 +86,7 @@ Una prueba automática revisa los permisos, los sitios y que el código no nombr
 - **Anuncios que no se adelantan.** Ante la duda entre un anuncio y el video que elegiste, la extensión no adelanta: el anuncio queda en silencio y corre completo. Pasa con un anuncio que dura casi lo mismo que el video, y puede pasar con el anuncio previo de un video recién abierto.
 - **Video que salta a su final.** Si YouTube tarda en retirar la marca de anuncio, el video elegido puede saltar a su final; la extensión lo devuelve a donde estaba en menos de un segundo. Hay tres casos raros en que vuelve más tarde, no vuelve, o un anuncio ya saltado se oye un instante; no se han visto en YouTube real. El detalle está en la sección 11 del [documento técnico](docs/documento-tecnico.md).
 - **Patrocinios.** Los tramos los marca la comunidad: pueden faltar o tener errores. Si SponsorBlock no responde en 5 segundos o entrega datos inválidos, no se salta ningún patrocinio y los anuncios se siguen saltando. Puede que no se salten en un video al que YouTube avanzó solo.
-- **Sin probar todavía con anuncios reales**: que YouTube acepte la pulsación de «Omitir» hecha por la extensión y que adelantar termine el anuncio.
+- **Sin comprobar caso por caso en YouTube real.** La persona que la usa la probó en su Chrome y funciona bien, pero no se registró qué casos vio. Siguen sin comprobarse uno a uno, entre otros: que el sonido y la velocidad vuelvan como estaban, los patrocinios, el aviso en pantalla completa y los tres casos raros del punto anterior. La lista completa está en la sección 11 del documento técnico.
 
 ## Reconocimiento
 
@@ -79,4 +100,4 @@ Los tramos de patrocinio los marca la comunidad de SponsorBlock. Su API y su bas
 - La extensión que se carga en Chrome vive en `extension/`; las pruebas, en `tests/`.
 - Pruebas, con Node.js 21 o superior: `npm ci` una vez; luego `npm test` (sin navegador) y `npm run test:navegador` (en un Chromium real, con una imitación local de YouTube; no sale a internet).
 - Documento técnico: [`docs/documento-tecnico.md`](docs/documento-tecnico.md).
-- Especificación: [`openspec/changes/saltar-anuncios-video/`](openspec/changes/saltar-anuncios-video/).
+- Especificación: carpeta [`openspec/`](openspec/), cambio «saltar-anuncios-video».

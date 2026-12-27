@@ -1,6 +1,6 @@
 # YT-SKIP — Documento técnico
 
-> **Estado: candidata en validación.** El desarrollo está completo y validado por QA en local (entregas E-01, E-02, E-03 y las correcciones M-01 y M-02). La candidata es el commit `43e099e`, que suma M-02 a la anterior; QA está repitiendo sobre ella la validación completa. **Falta la prueba con anuncios y patrocinios reales en Chrome**: casi todo lo que sigue se comprobó contra una imitación local del reproductor, no contra YouTube. La sección 11 separa lo comprobado de lo que no.
+> **Estado: versión 0.1.0, validada en local.** QA validó el commit `43e099e`, que reúne las entregas E-01, E-02, E-03 y las correcciones M-01 y M-02: 34 de 34 escenarios de la especificación, contra una imitación local del reproductor. Además, la persona que la usa la probó en su Chrome y funciona bien; esa prueba no revisó caso por caso. **Casi todo lo que sigue se comprobó contra la imitación, no contra YouTube.** La sección 11 separa lo comprobado de lo que no.
 
 | Entrega | Contenido | Estado |
 |---|---|---|
@@ -14,13 +14,13 @@
 
 Extensión de Chrome de uso personal que salta los anuncios de video de `www.youtube.com` y los patrocinios grabados dentro del video.
 
-La especificación está en `openspec/changes/saltar-anuncios-video/`:
+La especificación está en la carpeta `openspec/`, en el cambio «saltar-anuncios-video», que define tres capacidades:
 
-| Capacidad | Qué cubre | Especificación |
-|---|---|---|
-| `salto-anuncios` | Detección y salto de los anuncios de video | `specs/salto-anuncios/spec.md` |
-| `salto-patrocinios` | Salto de los tramos de patrocinio dentro del video | `specs/salto-patrocinios/spec.md` |
-| `control-extension` | Activación, pausa, permisos y privacidad | `specs/control-extension/spec.md` |
+| Capacidad | Qué cubre |
+|---|---|
+| `salto-anuncios` | Detección y salto de los anuncios de video |
+| `salto-patrocinios` | Salto de los tramos de patrocinio dentro del video |
+| `control-extension` | Activación, pausa, permisos y privacidad |
 
 Fuera de alcance:
 
@@ -508,6 +508,7 @@ Dos cosas que conviene saber al desarrollar:
 
 ### Comprobado en YouTube real
 
+- La persona que la usa la probó en su Chrome y funciona bien. No detalló qué casos vio: no cuenta como comprobación de ninguno de los puntos de «Sin comprobar».
 - Los selectores, en un anuncio real (5.3).
 - El orden dirección-contenido al hacer clic en otro video.
 - Observado por `dev` con la candidata anterior instalada en un Chrome normal, solo mirando (muestra chica; no prueba M-02):
@@ -518,7 +519,8 @@ Dos cosas que conviene saber al desarrollar:
 
 ### Comprobado solo en local
 
-- Todos los escenarios de la especificación, contra la imitación del reproductor.
+- Todos los escenarios de la especificación (34 de 34), contra la imitación del reproductor.
+- Si el video elegido se adelanta por error y vuelve, sus patrocinios se saltan igual, una sola vez y con un solo aviso.
 - Todo M-02: que el video elegido vuelva con la marca demorada, y los tres casos aceptados.
 - Transmisiones en vivo: QA informa que una transmisión real queda intacta y que un anuncio en vivo se salta. Su informe no precisa si ese anuncio era de YouTube, así que no se cuenta como prueba con anuncios reales.
 
@@ -530,7 +532,8 @@ Dos cosas que conviene saber al desarrollar:
 - Que YouTube no pase al video siguiente cuando el elegido llega a su final, antes de que la extensión lo devuelva. No se pudo provocar.
 - Que la capa de anuncio nunca aparezca sobre el video elegido.
 - El salto de patrocinios y el aviso en Chrome normal, y el aviso en pantalla completa real.
-- La instalación manual en Chrome, el clic en el ícono de la barra y Chrome 120, la versión mínima del manifiesto. Las pruebas usaron el Chromium de Playwright y abrieron la ventana como página.
+- Los límites (a), (b) y (c) de la marca demorada, en YouTube real.
+- Los pasos de instalación uno por uno y el texto exacto de los botones de Chrome: la extensión está instalada en un Chrome normal, pero no se registró cómo. Tampoco el clic en el ícono de la barra ni Chrome 120, la versión mínima del manifiesto. Las pruebas usaron el Chromium de Playwright y abrieron la ventana como página.
 
 ## 12. Historial de cambios
 
@@ -540,3 +543,4 @@ Dos cosas que conviene saber al desarrollar:
 | 2026-12-26 | YT-SKIP E-01 | Base de la extensión: manifiesto, estado guardado, ventana para activar o pausar y pruebas. Se ajustan los requisitos citados a la especificación precisada y se anota la licencia de los datos de SponsorBlock. |
 | 2026-12-26 | YT-SKIP E-02, E-03, M-01 | Salto de anuncios, salto de patrocinios con SponsorBlock desde un service worker, aviso, y protección del video elegido en las transiciones de anuncios. Se describen las interfaces y los flujos reales, las constantes, las pruebas con la imitación del reproductor y los límites conocidos. |
 | 2026-12-27 | YT-SKIP M-02 | El video elegido vuelve a su posición si se adelantó por error con la marca de anuncio demorada. Se agregan el selector de la capa de anuncio, cuatro constantes, las pruebas de demoras y relevos, tres casos límite aceptados y una observación de QA. Candidata `43e099e`. |
+| 2026-12-27 | YT-SKIP D-01 | Cierre sobre `43e099e`, validado por QA en local y probado en uso por la persona que la usa. Se actualiza el estado, se deja de citar la ruta de la especificación y se toman los pantallazos definitivos del manual. |

@@ -1,10 +1,8 @@
 # YT-SKIP — Instalación y actualización
 
-> **BORRADOR.** Falta confirmar:
-> - Todos los pasos en Chrome real: hasta ahora la extensión solo se cargó en un Chromium de pruebas, por línea de comandos.
-> - El texto exacto de los botones de Chrome en español.
-> - La versión que se instala: la extensión está completa, pero aún no publicada en la rama principal.
-> - Chrome 120, la versión mínima que declara el manifiesto, no se probó.
+Versión 0.1.0.
+
+> **Qué se comprobó de estos pasos.** La extensión está instalada en un Chrome normal, y la persona que la usa la probó en su Chrome y funciona bien. No se registró qué pasos siguió ni qué casos vio. Los botones se describen por su función y su posición, porque su texto exacto en Chrome no está confirmado. Chrome 120, la versión mínima que declara el manifiesto, no se probó.
 
 YT-SKIP no tiene servidores ni base de datos. Ponerla en uso es cargarla en Chrome desde una carpeta del computador; actualizarla es reemplazar esa carpeta y recargarla.
 
@@ -35,7 +33,11 @@ La carpeta `extension/` del repositorio. Es lo único que Chrome carga; el resto
 
 4. Pulsar el botón para cargar una extensión sin empaquetar (el primero de esa fila) y elegir la carpeta `extension`, la que contiene el archivo `manifest.json`. Resultado esperado: aparece una tarjeta «YT-SKIP» sin errores.
 
-5. Fijar el ícono: pulsar el ícono de extensiones (la pieza de rompecabezas) en la barra de Chrome y luego el alfiler junto a YT-SKIP.
+   ![Página de extensiones con el modo de desarrollador encendido, la fila de botones y la tarjeta de YT-SKIP](img/pagina-extensiones.png)
+
+   *Imagen tomada en un Chromium de pruebas (versión 159, en español). En Chrome el texto de los botones puede ser otro; la posición es la misma.*
+
+5. Si el ícono de YT-SKIP no aparece en la barra de Chrome: pulsar el ícono de extensiones (la pieza de rompecabezas) y luego el alfiler junto a YT-SKIP.
 
 6. Recargar las pestañas de YouTube que ya estaban abiertas. Chrome no pone la extensión en páginas cargadas antes de instalarla.
 
@@ -43,12 +45,11 @@ La carpeta `extension/` del repositorio. Es lo único que Chrome carga; el resto
 
 1. Pulsar el ícono de YT-SKIP. Resultado esperado: se abre una ventana con el texto «Activa» y el interruptor encendido.
 2. En `chrome://extensions`, la tarjeta de YT-SKIP no muestra el botón de errores.
-
 3. En la misma tarjeta aparece un enlace al service worker, sin errores.
 4. Abrir en YouTube un video con patrocinio conocido. Resultado esperado: al llegar al patrocinio, el video salta y aparece por 3 segundos el aviso «Patrocinio saltado».
 5. Cuando aparezca un anuncio de video. Resultado esperado: queda sin sonido y termina en cerca de un segundo; el video sigue con el sonido y la velocidad que tenía.
 
-Los pasos 4 y 5 todavía no se han hecho en Chrome real. Los anuncios no aparecen a pedido: puede hacer falta abrir varios videos.
+Los anuncios no aparecen a pedido: puede hacer falta abrir varios videos. Los pasos 4 y 5 no se registraron uno por uno en Chrome normal; lo que consta es la prueba general citada al comienzo.
 
 ## 5. Actualizar
 

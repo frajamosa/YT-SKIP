@@ -1,11 +1,8 @@
 # YT-SKIP — Manual de uso
 
-> **BORRADOR.** La extensión está terminada y probada en un YouTube de imitación. Falta probarla con anuncios y patrocinios reales.
->
-> Falta confirmar:
-> - Los pasos de instalación y de actualización: aún nadie los probó en Chrome, y falta el nombre exacto de los botones.
-> - Lo que se ve con un anuncio real y con un patrocinio real.
-> - Los pantallazos definitivos, incluido el del aviso «Patrocinio saltado».
+Versión 0.1.0.
+
+> YT-SKIP se probó completa en un YouTube de imitación, y la persona que la usa la probó en su Chrome y funciona bien. Las imágenes de este manual se tomaron en un Chrome de pruebas: en el tuyo, algunos textos de Chrome pueden ser distintos.
 
 ## Qué es YT-SKIP
 
@@ -20,10 +17,14 @@ YT-SKIP no está en la tienda de Chrome: se instala desde una carpeta en tu comp
 1. Descarga YT-SKIP desde su página en GitHub (<https://github.com/frajamosa/YT-SKIP>): pulsa el botón verde **Code** y luego **Download ZIP**.
 2. Descomprime el archivo en una carpeta que no vayas a mover ni borrar. Chrome lee la extensión desde ahí cada vez que se abre.
 3. En Chrome, escribe `chrome://extensions` en la barra de direcciones y pulsa Enter.
-4. Enciende el interruptor del modo de desarrollador, arriba a la derecha. Aparecen unos botones nuevos.
-5. Pulsa el primero de esos botones, el que sirve para cargar una extensión sin empaquetar, y elige la carpeta `extension`, que está dentro de la carpeta que descomprimiste.
-6. Pulsa el ícono de la pieza de rompecabezas en la barra de Chrome y luego el alfiler junto a YT-SKIP, para dejar su ícono a la vista.
+4. Enciende el interruptor del modo de desarrollador, arriba a la derecha. Aparece una fila de botones nuevos.
+5. Pulsa el primero de esos botones, el que sirve para cargar una extensión sin empaquetar, y elige la carpeta `extension`, que está dentro de la carpeta que descomprimiste. Aparece una tarjeta con el nombre YT-SKIP.
+6. Si el ícono de YT-SKIP no aparece en la barra de Chrome, pulsa el ícono de la pieza de rompecabezas y luego el alfiler junto a YT-SKIP.
 7. Si tenías YouTube abierto, recarga esas pestañas.
+
+![Página de extensiones de Chrome con el modo de desarrollador encendido, la fila de botones y la tarjeta de YT-SKIP](img/pagina-extensiones.png)
+
+*Así se ve después del paso 5. Imagen tomada en un Chrome de pruebas: en el tuyo, el texto de los botones puede ser otro, pero están en el mismo lugar.*
 
 ## Cómo actualizarla
 
@@ -40,7 +41,7 @@ No pierdes tu elección de activa o en pausa.
    - **Activa**: YT-SKIP está trabajando.
    - **En pausa**: YT-SKIP no hace nada.
 
-![Ventana de YT-SKIP con el texto «Activa» y el interruptor encendido](img/ventana-activa-clara.png)
+![Ventana de YT-SKIP con el texto «Activa» y el interruptor encendido](img/ventana-activa.png)
 
 Recién instalada, YT-SKIP queda activa.
 
@@ -53,7 +54,7 @@ Sirve cuando quieres ver los anuncios o los patrocinios de un video.
 1. Pulsa el ícono de YT-SKIP en la barra de Chrome.
 2. Pulsa el interruptor. El texto cambia a **En pausa**.
 
-![Ventana de YT-SKIP con el texto «En pausa» y el interruptor apagado](img/ventana-pausa-foco-clara.png)
+![Ventana de YT-SKIP con el texto «En pausa» y el interruptor apagado](img/ventana-en-pausa.png)
 
 No hace falta recargar YouTube ni cerrar pestañas. YT-SKIP sigue en pausa aunque cierres Chrome y lo vuelvas a abrir, hasta que la actives de nuevo.
 
@@ -80,6 +81,8 @@ Todo ocurre en un segundo, más o menos. Puede que alcances a ver el anuncio un 
 
 Cuando vuelve tu video, el sonido y la velocidad quedan como los tenías. Si tenías el video en silencio, sigue en silencio. YT-SKIP no cambia el volumen.
 
+Justo después de un anuncio, tu video puede saltar un instante a su final y volver solo a donde estaba. Es YT-SKIP corrigiendo un salto equivocado; no tienes que hacer nada.
+
 A veces YT-SKIP no está segura de si lo que se ve es un anuncio o tu video. En ese caso deja el anuncio en silencio y no lo adelanta, para no saltarse tu video por error. Si pasa, espera a que termine o pulsa tú el botón de omitir.
 
 ## Qué pasa con los patrocinios
@@ -90,6 +93,10 @@ Cuando el video llega a un patrocinio marcado:
 
 1. YT-SKIP salta al final del patrocinio.
 2. Aparece por 3 segundos, arriba del video, el aviso **Patrocinio saltado**. No hay que pulsarlo; se va solo.
+
+![Aviso «Patrocinio saltado» en la parte de arriba del video](img/aviso-patrocinio.png)
+
+*Imagen tomada en un reproductor de imitación, no en YouTube: muestra dónde aparece el aviso y cómo se ve.*
 
 ### Cómo ver un patrocinio que se saltó
 
@@ -134,4 +141,4 @@ YouTube puede mostrar sus propios avisos pidiéndote que desactives los bloquead
 
 YouTube cambia su página cada cierto tiempo. Si YT-SKIP deja de saltar anuncios, YouTube debería seguir funcionando con normalidad; la extensión necesita una versión nueva. Mientras tanto puedes dejarla en pausa.
 
-Si un video empieza directamente en su final o pasa solo al siguiente justo después de un anuncio, pon YT-SKIP en pausa para ese video y avisa a quien mantiene la extensión.
+Si después de un anuncio tu video se queda en su final, pasa solo al siguiente, o el anuncio vuelve a sonar, pon YT-SKIP en pausa para ese video y avisa a quien mantiene la extensión.
