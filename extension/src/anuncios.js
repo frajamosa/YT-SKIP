@@ -11,6 +11,17 @@
   // Volver a velocidad normal justo antes del anuncio es cosa del reproductor, no de la persona.
   const VELOCIDAD_ESTABLE = 100;
   const MARGEN_FINAL = 0.1;
+  // Con la marca puesta, nada distingue siempre al video elegido de otro anuncio. Un anuncio
+  // que llega al final deja su lugar (YouTube tardó entre 0,5 y 1 s); si lo adelantado sigue
+  // ahí y nada indica que era un anuncio, era el video elegido y vuelve a donde estaba.
+  const ESPERA_RELEVO = 750;
+  // Con el equipo exigido, el adelanto mismo demora: se cuenta además desde que llegó al final.
+  const ESPERA_EN_FINAL = 500;
+  // Lo que se sabe del video elegido depende de la dirección de la página. Si el contenido
+  // cambió antes que ella, tras este tiempo sin marca se devuelve igual.
+  const RESPALDO = 2500;
+  // Si la marca sigue mucho después de devolverlo, sí era un anuncio lento: se adelanta otra vez.
+  const REINTENTO = 2000;
 
   const conocida = (duracion) => Number.isFinite(duracion) && duracion > 0;
 
@@ -32,6 +43,10 @@
     let visto = sinElegido;
     let previo = sinElegido;
     let anuncio = null;
+    // Último adelanto, hasta que el <video> cambie de contenido.
+    let adelanto = null;
+    // Contenido que se ve con la marca puesta, para saber si la capa de anuncio es suya.
+    let mostrado = null;
 
     function anotar(video, id) {
       if (!conocida(video.duration)) return;
@@ -61,12 +76,19 @@
       return ahora() - velocidadDesde < VELOCIDAD_ESTABLE ? velocidadAnterior ?? velocidad : velocidad;
     }
 
+    // Id del video elegido si ya se vio su duración; null si todavía no se conoce.
+    function elegidoConocido() {
+      if (llegoElAnuncio()) return previo.id;
+      return confirmado() ? visto.id : null;
+    }
+
     function empezar(video) {
       anuncio = {
         video,
         silencio: video.muted,
         velocidad: velocidadElegida(),
         duracionVideo: (llegoElAnuncio() ? previo : visto).duracion,
+        elegido: elegidoConocido(),
         duracion: NaN,
         duracionDesde: 0,
         pulsado: null,
@@ -89,6 +111,77 @@
       if (video && video !== terminado.video) reponer(video, terminado);
     }
 
+    const mismoContenido = (video, otro) => video === otro.video && video.currentSrc === otro.fuente
+      && mismaDuracion(video.duration, otro.duracion);
+
+    // La capa del anuncio aparece un instante después que él. Si ya estaba cuando llegó el
+    // contenido, puede ser la del anuncio anterior y no dice nada.
+    function mirarCapa(reproductor, video) {
+      if (!mostrado || !mismoContenido(video, mostrado)) {
+        mostrado = { video, fuente: video.currentSrc, duracion: video.duration, sinCapa: false, suCapa: false };
+      }
+      if (!selectores.capaAnuncio(reproductor)) mostrado.sinCapa = true;
+      else if (mostrado.sinCapa) mostrado.suCapa = true;
+      if (adelanto && mostrado.suCapa) adelanto.conSuCapa = true;
+    }
+
+    const esAnuncio = () => adelanto.conSuCapa
+      || (adelanto.otroQueElElegido && ahora() - adelanto.sinMarcaDesde < RESPALDO);
+
+    const enElFinal = (video) => video.currentTime >= video.duration - MARGEN_FINAL;
+
+    function adelantar(video, id) {
+      adelanto = {
+        video,
+        fuente: video.currentSrc,
+        duracion: video.duration,
+        posicion: video.currentTime,
+        enPausa: video.paused,
+        en: ahora(),
+        enFinalDesde: null,
+        sinMarcaDesde: null,
+        conSuCapa: mostrado.suCapa,
+        // Si ya se conoce el video elegido, lo que dura distinto es un anuncio.
+        otroQueElElegido: id !== null && anuncio.elegido === id,
+        reintento: Boolean(adelanto?.deshecho || adelanto?.reintento),
+        deshecho: false,
+      };
+      video.currentTime = video.duration;
+    }
+
+    const tardaElRelevo = () => adelanto.enFinalDesde !== null
+      && ahora() - adelanto.enFinalDesde >= ESPERA_EN_FINAL && ahora() - adelanto.en >= ESPERA_RELEVO;
+
+    function deshacerSiEraElElegido(reproductor, video, conMarca) {
+      if (!adelanto || !video) return;
+      if (!mismoContenido(video, adelanto)) {
+        adelanto = null;
+        return;
+      }
+      if (conMarca) adelanto.sinMarcaDesde = null;
+      else adelanto.sinMarcaDesde ??= ahora();
+      if (adelanto.deshecho) {
+        // Se devolvió un anuncio y quedó corriendo sin la marca: no debe volver a oírse.
+        if (!conMarca && esAnuncio()) {
+          adelanto.deshecho = false;
+          video.currentTime = video.duration;
+        }
+        return;
+      }
+      if (enElFinal(video) && !video.seeking) adelanto.enFinalDesde ??= ahora();
+      else adelanto.enFinalDesde = null;
+      // Con la marca puesta, a un anuncio que no se va le puede servir empezar de nuevo; sin
+      // ella volvería a oírse.
+      const seQueda = conMarca ? adelanto.reintento || selectores.capaAnuncio(reproductor) : esAnuncio();
+      if (seQueda || !tardaElRelevo()) return;
+      adelanto.deshecho = true;
+      if (!conMarca) adelanto.otroQueElElegido = false;
+      if (!enElFinal(video)) return;
+      video.currentTime = adelanto.posicion;
+      // Al llegar al final, el navegador lo dejó en pausa.
+      if (!adelanto.enPausa && video.paused) video.play().catch(() => {});
+    }
+
     function pulsar(reproductor) {
       const boton = selectores.botonOmitir(reproductor);
       if (!boton || boton === anuncio?.pulsado) return;
@@ -102,7 +195,9 @@
     // «id» es el video que indica la página, o null fuera de ella.
     function revisar(reproductor, id = null) {
       const video = selectores.video(reproductor);
-      if (!selectores.anuncioInterrumpe(reproductor)) {
+      const conMarca = selectores.anuncioInterrumpe(reproductor);
+      deshacerSiEraElElegido(reproductor, video, conMarca);
+      if (!conMarca) {
         terminar(video);
         if (video && !selectores.hayAnuncio(reproductor)) anotar(video, id);
         return;
@@ -117,22 +212,31 @@
         anuncio.duracionDesde = ahora();
       }
       anuncio.duracion = video.duration;
+      mirarCapa(reproductor, video);
       if (!video.muted) video.muted = true;
 
       pulsar(reproductor);
       if (!anuncio) return;
 
-      const adelantar = debeAdelantar({
+      if (adelanto?.deshecho && ahora() - adelanto.en < REINTENTO) return;
+      const corresponde = debeAdelantar({
         duracion: video.duration,
         posicion: video.currentTime,
         duracionVideo: anuncio.duracionVideo,
         msDuracion: ahora() - anuncio.duracionDesde,
         msPulsacion: ahora() - anuncio.pulsadoEn,
       });
-      if (adelantar && !video.seeking) video.currentTime = video.duration;
+      if (corresponde && !video.seeking) adelantar(video, id);
     }
 
-    return { revisar, terminar: () => terminar(), enCurso: () => anuncio !== null };
+    return {
+      revisar,
+      terminar: () => {
+        adelanto = null;
+        terminar();
+      },
+      enCurso: () => anuncio !== null || (adelanto !== null && !adelanto.deshecho),
+    };
   }
 
   globalThis.YTSkip ??= {};
