@@ -97,6 +97,28 @@ test('anuncio o marca que se demoran, con la extensión cargada', { timeout: 120
     });
   }
 
+  // Un anuncio ya saltado puede seguir cargado después de que se va su marca.
+  for (const [nombre, previo, capa] of [['intermedio', true, false], ['previo, con capa', false, true]]) {
+    for (const hueco of [300, 1500]) {
+      caso(`la marca se va ${hueco} ms antes que el anuncio (${nombre}): el anuncio no vuelve a empezar`, async (s) => {
+        if (previo) {
+          await s.ver(ID_A, { desde: 20 });
+          await s.pagina.waitForTimeout(700);
+        }
+        const anuncio = { duracion: 15 };
+        if (previo) await s.empezar([anuncio], { hueco });
+        else await s.ver(ID_A, { desde: 20, anuncios: [{ ...anuncio, capaTras: capa ? 100 : null }], hueco });
+        await s.terminar();
+        const vueltas = (await s.registro('seeking')).filter((r) => r.duracion === 15 && r.posicion < 14);
+        assert.deepEqual(vueltas, []);
+        await s.pagina.waitForTimeout(700);
+        const e = await s.estado();
+        assert.deepEqual([e.silencio, e.duracion, e.enPausa], [false, 60, false]);
+        assert.ok(e.posicion >= 20 && e.posicion < 25, `posición ${e.posicion}`);
+      });
+    }
+  }
+
   const correr = async () => {
     while (casos.length) await casos.shift()();
   };

@@ -13,12 +13,10 @@
   const MARGEN_FINAL = 0.1;
   // Con la marca puesta, nada distingue siempre al video elegido de otro anuncio. Un anuncio
   // que llega al final deja su lugar (YouTube tardó entre 0,5 y 1 s); si lo adelantado sigue
-  // ahí sin la capa de anuncio, o la marca se va sin que cambie, era el video elegido y se
-  // devuelve a donde estaba.
+  // ahí y nada indica que era un anuncio, era el video elegido y vuelve a donde estaba.
   const ESPERA_RELEVO = 750;
   // Con el equipo exigido, el adelanto mismo demora: se cuenta además desde que llegó al final.
   const ESPERA_EN_FINAL = 500;
-  const ESPERA_SIN_MARCA = 100;
   // Si la marca sigue mucho después de devolverlo, sí era un anuncio lento: se adelanta otra vez.
   const REINTENTO = 2000;
 
@@ -44,6 +42,8 @@
     let anuncio = null;
     // Último adelanto, hasta que el <video> cambie de contenido.
     let adelanto = null;
+    // Contenido que se ve con la marca puesta, para saber si la capa de anuncio es suya.
+    let mostrado = null;
 
     function anotar(video, id) {
       if (!conocida(video.duration)) return;
@@ -73,12 +73,19 @@
       return ahora() - velocidadDesde < VELOCIDAD_ESTABLE ? velocidadAnterior ?? velocidad : velocidad;
     }
 
+    // Id del video elegido si ya se vio su duración; null si todavía no se conoce.
+    function elegidoConocido() {
+      if (llegoElAnuncio()) return previo.id;
+      return confirmado() ? visto.id : null;
+    }
+
     function empezar(video) {
       anuncio = {
         video,
         silencio: video.muted,
         velocidad: velocidadElegida(),
         duracionVideo: (llegoElAnuncio() ? previo : visto).duracion,
+        elegido: elegidoConocido(),
         duracion: NaN,
         duracionDesde: 0,
         pulsado: null,
@@ -101,12 +108,23 @@
       if (video && video !== terminado.video) reponer(video, terminado);
     }
 
-    const mismoContenido = (video) => video === adelanto.video && video.currentSrc === adelanto.fuente
-      && mismaDuracion(video.duration, adelanto.duracion);
+    const mismoContenido = (video, otro) => video === otro.video && video.currentSrc === otro.fuente
+      && mismaDuracion(video.duration, otro.duracion);
+
+    // La capa del anuncio aparece un instante después que él. Si ya estaba cuando llegó el
+    // contenido, puede ser la del anuncio anterior y no dice nada.
+    function mirarCapa(reproductor, video) {
+      if (!mostrado || !mismoContenido(video, mostrado)) {
+        mostrado = { video, fuente: video.currentSrc, duracion: video.duration, sinCapa: false, suCapa: false };
+      }
+      if (!selectores.capaAnuncio(reproductor)) mostrado.sinCapa = true;
+      else if (mostrado.sinCapa) mostrado.suCapa = true;
+      if (adelanto && mostrado.suCapa) adelanto.esAnuncio = true;
+    }
 
     const enElFinal = (video) => video.currentTime >= video.duration - MARGEN_FINAL;
 
-    function adelantar(video) {
+    function adelantar(video, id) {
       adelanto = {
         video,
         fuente: video.currentSrc,
@@ -115,28 +133,37 @@
         enPausa: video.paused,
         en: ahora(),
         enFinalDesde: null,
-        sinMarcaDesde: null,
+        // Si ya se conoce el video elegido, lo que dura distinto es un anuncio.
+        esAnuncio: mostrado.suCapa || (id !== null && anuncio.elegido === id),
         reintento: Boolean(adelanto?.deshecho || adelanto?.reintento),
         deshecho: false,
       };
       video.currentTime = video.duration;
     }
 
-    const tardaElRelevo = () => !adelanto.reintento && adelanto.enFinalDesde !== null
+    const tardaElRelevo = () => adelanto.enFinalDesde !== null
       && ahora() - adelanto.enFinalDesde >= ESPERA_EN_FINAL && ahora() - adelanto.en >= ESPERA_RELEVO;
 
     function deshacerSiEraElElegido(reproductor, video, conMarca) {
       if (!adelanto || !video) return;
-      if (!mismoContenido(video)) {
+      if (!mismoContenido(video, adelanto)) {
         adelanto = null;
         return;
       }
-      if (adelanto.deshecho) return;
-      if (conMarca) adelanto.sinMarcaDesde = null;
-      else adelanto.sinMarcaDesde ??= ahora();
+      if (adelanto.deshecho) {
+        // Se devolvió un anuncio y quedó corriendo sin la marca: no debe volver a oírse.
+        if (!conMarca && adelanto.esAnuncio) {
+          adelanto.deshecho = false;
+          video.currentTime = video.duration;
+        }
+        return;
+      }
       if (enElFinal(video) && !video.seeking) adelanto.enFinalDesde ??= ahora();
       else adelanto.enFinalDesde = null;
-      if (!(conMarca ? tardaElRelevo() && !selectores.capaAnuncio(reproductor) : ahora() - adelanto.sinMarcaDesde >= ESPERA_SIN_MARCA)) return;
+      // Con la marca puesta, a un anuncio que no se va le puede servir empezar de nuevo; sin
+      // ella volvería a oírse.
+      const seQueda = conMarca ? adelanto.reintento || selectores.capaAnuncio(reproductor) : adelanto.esAnuncio;
+      if (seQueda || !tardaElRelevo()) return;
       adelanto.deshecho = true;
       if (!enElFinal(video)) return;
       video.currentTime = adelanto.posicion;
@@ -174,6 +201,7 @@
         anuncio.duracionDesde = ahora();
       }
       anuncio.duracion = video.duration;
+      mirarCapa(reproductor, video);
       if (!video.muted) video.muted = true;
 
       pulsar(reproductor);
@@ -187,7 +215,7 @@
         msDuracion: ahora() - anuncio.duracionDesde,
         msPulsacion: ahora() - anuncio.pulsadoEn,
       });
-      if (corresponde && !video.seeking) adelantar(video);
+      if (corresponde && !video.seeking) adelantar(video, id);
     }
 
     return {

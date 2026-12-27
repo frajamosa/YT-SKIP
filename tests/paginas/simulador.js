@@ -110,13 +110,14 @@
   // Cada anuncio: { duracion, boton: ms hasta que se puede usar, ignoraPulsacion,
   // inhabilitado, idioma, demora: ms con duración desconocida, permanece: ms que sigue en su
   // final con la marca puesta, finales: veces que debe llegar al final, capa: muestra la capa
-  // que YouTube pone sobre los anuncios }.
+  // que YouTube pone sobre los anuncios, capaTras: ms que tarda en aparecer esa capa }.
   // Termina cuando el <video> llega al final o se pulsa «Omitir».
   // marcaAntes / marcaDespues: ms que la marca de anuncio llega después de la fuente del
   // primer anuncio, o se queda puesta sobre el video elegido.
+  // hueco: ms entre que se va la marca y llega el video elegido, con el anuncio aún cargado.
   // reemplazar: al terminar, YouTube pone otro <video> que hereda el silencio.
   async function mostrarAnuncios(anuncios, {
-    volver = video().currentTime, marcaAntes = 0, marcaDespues = 0, reemplazar = false,
+    volver = video().currentTime, marcaAntes = 0, marcaDespues = 0, hueco = 0, reemplazar = false,
   } = {}) {
     const velocidad = video().playbackRate;
     const marcar = () => {
@@ -142,6 +143,7 @@
       const capa = document.createElement('div');
       capa.className = 'ytp-ad-player-overlay-layout';
       if (anuncio.capa) reproductor().append(capa);
+      if (anuncio.capaTras) setTimeout(() => reproductor().append(capa), anuncio.capaTras);
       let faltan = anuncio.finales ?? 1;
       const alFinal = () => {
         faltan -= 1;
@@ -150,6 +152,11 @@
       v.addEventListener('ended', alFinal);
       anotar('anuncioTerminado', { como: await terminado, silencio: v.muted });
       v.removeEventListener('ended', alFinal);
+      if (hueco) {
+        await esperar(300);
+        reproductor().classList.remove('ad-showing', 'ad-interrupting');
+        await esperar(hueco);
+      }
       capa.remove();
       reproductor()?.querySelector('.ytp-skip-ad-button')?.remove();
     }

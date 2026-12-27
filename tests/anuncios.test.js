@@ -520,3 +520,59 @@ test('con la capa de anuncio en pantalla no se devuelve; al irse la marca, sí',
   e.avanzar(5);
   assert.deepEqual(e.adelantos.map(([, a]) => a), [300, 0]);
 });
+
+test('la marca se va y el anuncio sigue cargado: no vuelve a empezar', () => {
+  const casos = {
+    'anuncio intermedio': () => conFinal(escena()),
+    'anuncio previo, con su capa': () => conFinal(escena({ duracionVideo: NaN })),
+  };
+  for (const [nombre, preparar] of Object.entries(casos)) {
+    const e = preparar();
+    e.anuncio(15);
+    e.avanzar(2);
+    if (nombre.includes('capa')) e.capa = {};
+    e.avanzar(5);
+    e.clases.clear();
+    e.avanzar(20);
+    assert.deepEqual(e.adelantos.map(([, a]) => a), [15], nombre);
+  }
+});
+
+test('la capa del anuncio queda pegada sobre el video elegido: igual vuelve', () => {
+  const e = conFinal(escena({ duracionVideo: NaN }));
+  e.anuncio(15);
+  e.avanzar(1);
+  e.capa = {};
+  e.avanzar(5);
+  e.adelantos.length = 0;
+  e.video.duration = 300;
+  e.video.posicion = 20;
+  e.video.paused = false;
+  e.avanzar(7);
+  e.clases.clear();
+  e.avanzar(20);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [300, 20]);
+});
+
+test('después de un anuncio devuelto, otro de igual duración se adelanta sin esperar', () => {
+  const e = conFinal(escena());
+  e.video.currentSrc = 'uno';
+  e.anuncio(15);
+  e.avanzar(14);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [15, 0]);
+  e.video.currentSrc = 'dos';
+  e.video.posicion = 0;
+  const inicio = e.reloj;
+  e.avanzar(8);
+  assert.ok(e.adelantos.length === 3 && e.adelantos[2][0] - inicio <= 500);
+});
+
+test('la marca se va mientras un anuncio devuelto corre de nuevo: vuelve a su final', () => {
+  const e = conFinal(escena());
+  e.anuncio(15);
+  e.avanzar(15);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [15, 0]);
+  e.clases.clear();
+  e.avanzar(20);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [15, 0, 15]);
+});
