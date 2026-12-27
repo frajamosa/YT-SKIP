@@ -16,11 +16,15 @@ La extensión SHALL accionar el botón de omitir en un máximo de 1 segundo desd
 - **THEN** la extensión adelanta el anuncio como si no tuviera botón
 
 ### Requirement: Adelantar anuncios sin botón
-La extensión SHALL silenciar y adelantar hasta su final los anuncios que no se pueden omitir, en un máximo de 1 segundo desde que se conoce su duración.
+La extensión SHALL silenciar y adelantar hasta su final los anuncios que no se pueden omitir, en un máximo de 1 segundo desde que se conoce su duración, si hay una señal de que es un anuncio: YouTube muestra su capa de anuncio, o dura distinto del video elegido ya conocido. Sin esa señal SHALL silenciarlo de inmediato y adelantarlo solo si la marca de anuncio dura más de 1,5 segundos, en un máximo de 2,5 segundos. Los plazos no cuentan las pausas de la propia página.
 
 #### Scenario: Anuncio no omitible
 - **WHEN** empieza un anuncio sin botón de omitir y con duración conocida
 - **THEN** queda silenciado y avanza hasta su final
+
+#### Scenario: Anuncio sin señal
+- **WHEN** empieza un anuncio previo que no muestra la capa de anuncio y todavía no se conoce el video elegido
+- **THEN** queda silenciado de inmediato y avanza hasta su final entre 1,5 y 2,5 segundos después de conocerse su duración
 
 #### Scenario: Duración aún desconocida
 - **WHEN** empieza un anuncio cuya duración todavía no está disponible
@@ -36,6 +40,10 @@ La extensión MUST NOT silenciar, adelantar ni cambiar la velocidad del video el
 #### Scenario: Video sin anuncios
 - **WHEN** se reproduce un video sin anuncio
 - **THEN** su posición, sonido y velocidad no cambian por la extensión
+
+#### Scenario: La marca de anuncio se demora en irse
+- **WHEN** empieza el video elegido y la marca de anuncio sigue puesta hasta 1,5 segundos sin una señal de anuncio
+- **THEN** el video no se mueve de su posición
 
 #### Scenario: Vuelve el video con sonido
 - **WHEN** termina un anuncio y antes el sonido estaba activo a velocidad 1.5

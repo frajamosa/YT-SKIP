@@ -13,6 +13,7 @@ YouTube no ofrece una API para esto: se observa el reproductor. Su HTML cambia s
 
 - **Content script aislado en www.youtube.com**, con service worker solo para consultar SponsorBlock: así la consulta no lleva el origen de la página ni deja errores en su consola.
 - **Dos vías:** pulsar «Omitir» y, si el anuncio sigue, silenciar y mover la posición al final. YouTube puede ignorar pulsaciones hechas por código, por eso la segunda vía es obligatoria.
+- **Adelantar solo con una señal de anuncio:** la capa de anuncio de YouTube, o una duración distinta de la del video elegido ya conocido. Sin señal se silencia y se espera, porque la marca puede haberse quedado sobre el video elegido y, en YouTube, llevarlo a su final puede pasar a otro video. Costo: un anuncio sin señal tarda hasta 2,5 segundos. Lo siguiente queda como respaldo.
 - **Deshacer un adelanto equivocado:** si lo adelantado era el video elegido, porque la marca de anuncio se demoró en irse, vuelve a la posición que tenía. Lo que tuvo encima la capa de anuncio de YouTube se trata como anuncio y no se devuelve.
 - **Observador de cambios más revisión periódica durante el anuncio**, para no perder estados ni gastar recursos con el video normal.
 - **Selectores en un solo módulo**, comprobados contra YouTube real durante el desarrollo.
