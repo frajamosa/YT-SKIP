@@ -503,6 +503,7 @@ Dos cosas que conviene saber al desarrollar:
 - **Anuncio casi tan largo como el video.** Un anuncio cuya duración difiere en menos de 1 segundo de la del video queda en silencio y no se adelanta.
 - **Avance automático al video siguiente.** El salto de patrocinios supone que la dirección de la página cambia antes que el contenido. Se comprobó al hacer clic en otro video, no cuando YouTube avanza solo; si ahí el orden fuera el inverso, los patrocinios de ese video no se saltarían.
 - **YouTube cambia su HTML.** La extensión deja de saltar anuncios, sin romper la página, hasta que se corrija `selectores.js`.
+- **Tarjeta final del anunciante.** Al cortar un anuncio antes de tiempo, YouTube suele mostrar una tarjeta del anunciante de 7 s, con un botón «Saltar»; con dos anuncios son dos tarjetas, 14 s. La extensión pulsa ese botón, una vez y de inmediato, pero YouTube no reacciona a la pulsación hecha por código; un clic de la persona la cierra al instante. Además, el video puede tardar unos segundos en cargar después del último anuncio. Se acepta: no hay nada que adelantar en la tarjeta, y otra salida pediría permisos nuevos. Igual se gana tiempo: QA midió en un Chrome normal entre 10 y 17 s de espera total en cortes con 30 a 75 s de anuncios, y con un anuncio corto se gana poco (12 s en vez de 16 en un caso). Sin la extensión no vio ninguna de las dos esperas.
 - **Avisos de YouTube contra bloqueadores.** Pueden aparecer, y usar la extensión puede ir contra las condiciones de uso de YouTube. Riesgo aceptado por ser de uso personal; no se eluden.
 - **Datos de la comunidad.** Los tramos de SponsorBlock pueden faltar o tener errores. Ante la duda, no se salta.
 
@@ -514,7 +515,7 @@ Dos cosas que conviene saber al desarrollar:
 - Observado por `dev` con la candidata anterior instalada en un Chrome normal, solo mirando (muestra chica; no prueba M-02):
   - En 2 videos con anuncio previo, los anuncios terminaron en 1 a 2 s y la marca se fue antes de que apareciera el video elegido (1,5 y 1,7 s antes). En el momento en que se fue la marca, el `<video>` ya no tenía duración: el anuncio no seguía cargado, que es lo que haría falta para el caso (a).
   - En 2 cambios de video sin recargar, provocados por código, la dirección cambió antes que el contenido (1,7 y 2,1 s antes): el orden contrario al del caso (b). Ninguno trajo anuncio.
-  - En uno de esos videos la pantalla quedó vacía unos 14 s después de los anuncios, antes de partir. No se conoce la causa.
+  - En uno de esos videos la pantalla quedó vacía unos 14 s después de los anuncios, antes de partir. QA lo explicó después: son dos tarjetas finales del anunciante, de 7 s cada una (ver «Tarjeta final del anunciante», más arriba).
 - Un patrocinio real saltado con la extensión cargada, en un Chromium aislado y sin sesión: mostró el aviso 3 segundos, consultó solo el prefijo y no arrastró tramos al pasar a otro video. Ese Chromium quedó cargando después del salto; ocurre igual sin la extensión, así que no se atribuye a ella.
 
 ### Comprobado solo en local

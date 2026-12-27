@@ -77,7 +77,9 @@ Cuando YouTube muestra un anuncio de video, YT-SKIP hace esto por ti:
 2. Si aparece el botón para omitir el anuncio, lo pulsa.
 3. Si el anuncio sigue, lo adelanta hasta el final.
 
-Todo ocurre en un segundo, más o menos. Puede que alcances a ver el anuncio un instante.
+El anuncio se corta en uno o dos segundos. Puede que alcances a verlo un instante.
+
+Después del anuncio, YouTube suele mostrar una tarjeta del anunciante que dura unos 7 segundos; si hubo dos anuncios, son dos tarjetas. YT-SKIP no puede cerrarla. Puedes esperar a que pase o pulsar tú el botón **Saltar** de la tarjeta, que la cierra al instante. A veces, además, tu video tarda unos segundos en partir. Igual esperas menos que viendo los anuncios completos.
 
 Cuando vuelve tu video, el sonido y la velocidad quedan como los tenías. Si tenías el video en silencio, sigue en silencio. YT-SKIP no cambia el volumen.
 
