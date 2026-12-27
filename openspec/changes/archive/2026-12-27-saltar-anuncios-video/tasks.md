@@ -23,5 +23,5 @@
 
 ## 4. Cierre
 
-- [ ] 4.1 [qa] Validar cada escenario e informar qué quedó sin comprobar en YouTube real
-- [ ] 4.2 [docs] README con instalación, documento técnico y manual de usuario
+- [x] 4.1 [qa] Validar cada escenario e informar qué quedó sin comprobar en YouTube real
+- [x] 4.2 [docs] README con instalación, documento técnico y manual de usuario
