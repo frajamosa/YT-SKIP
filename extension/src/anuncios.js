@@ -3,11 +3,9 @@
   // Tiempo que se le da a la pulsación antes de adelantar.
   const ESPERA_PULSACION = 300;
   // La duración debe mantenerse un tiempo antes de adelantar: la marca de anuncio y el
-  // contenido del <video> no cambian en el mismo instante. Lo primero que reemplaza a un
-  // video ya conocido es un anuncio. Lo que viene después podría ser el video elegido con
-  // la marca todavía puesta, y se espera más.
-  const ESTABLE_PRIMERO = 200;
-  const ESTABLE_DUDOSO = 400;
+  // contenido del <video> no cambian en el mismo instante, y lo que aparece podría ser el
+  // video elegido con la marca todavía puesta.
+  const DURACION_ESTABLE = 400;
   // Lo que lleva menos que esto antes de la marca puede ser ya el anuncio, no el video elegido.
   const CONFIRMAR_ELEGIDO = 500;
   // Volver a velocidad normal justo antes del anuncio es cosa del reproductor, no de la persona.
@@ -19,11 +17,11 @@
   // YouTube precisa la duración sobre la marcha (se vio pasar de 1064 a 1064,101).
   const mismaDuracion = (una, otra) => Math.abs(una - otra) < 1;
 
-  function debeAdelantar({ duracion, posicion, duracionVideo, msDuracion, msPulsacion, espera = ESTABLE_DUDOSO }) {
+  function debeAdelantar({ duracion, posicion, duracionVideo, msDuracion, msPulsacion }) {
     return conocida(duracion)
       // Misma duración que el video elegido: todavía es ese video, no el anuncio.
       && !mismaDuracion(duracion, duracionVideo)
-      && msDuracion >= espera
+      && msDuracion >= DURACION_ESTABLE
       && msPulsacion >= ESPERA_PULSACION
       && posicion < duracion - MARGEN_FINAL;
   }
@@ -69,7 +67,6 @@
         silencio: video.muted,
         velocidad: velocidadElegida(),
         duracionVideo: (llegoElAnuncio() ? previo : visto).duracion,
-        espera: confirmado() ? ESTABLE_PRIMERO : ESTABLE_DUDOSO,
         duracion: NaN,
         duracionDesde: 0,
         pulsado: null,
@@ -116,10 +113,7 @@
       anuncio.video = video;
       if (!mismaDuracion(video.duration, anuncio.duracion) && !Object.is(video.duration, anuncio.duracion)) {
         // Empieza otro anuncio, o se acaba de conocer la duración de este.
-        if (conocida(anuncio.duracion)) {
-          anuncio.pulsado = null;
-          if (!mismaDuracion(anuncio.duracion, anuncio.duracionVideo)) anuncio.espera = ESTABLE_DUDOSO;
-        }
+        if (conocida(anuncio.duracion)) anuncio.pulsado = null;
         anuncio.duracionDesde = ahora();
       }
       anuncio.duracion = video.duration;
@@ -134,7 +128,6 @@
         duracionVideo: anuncio.duracionVideo,
         msDuracion: ahora() - anuncio.duracionDesde,
         msPulsacion: ahora() - anuncio.pulsadoEn,
-        espera: anuncio.espera,
       });
       if (adelantar && !video.seeking) video.currentTime = video.duration;
     }

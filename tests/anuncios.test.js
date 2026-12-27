@@ -404,3 +404,29 @@ test('YouTube precisa la duración del anuncio: no se pulsa dos veces ni se demo
   assert.deepEqual(e.adelantos.map(([, a]) => a), [13.641]);
   assert.ok(e.adelantos[0][0] - inicio <= 400);
 });
+
+test('con otro video visto antes, el video elegido queda intacto aunque ningún anuncio llegue a cargar', () => {
+  const casos = {
+    'se omite antes de conocer la duración': (e) => {
+      e.anuncio(NaN);
+      e.boton();
+      e.revisar(5);
+      assert.equal(e.pulsaciones.length, 1);
+    },
+    'el anuncio nunca carga': (e) => { e.anuncio(NaN); e.revisar(3); },
+    'el video elegido llega junto con la marca': (e) => { e.anuncio(300); },
+  };
+  for (const [nombre, preparar] of Object.entries(casos)) {
+    const e = escena({ duracionVideo: 200 });
+    e.revisar(5);
+    e.id = 'bbbbbbbbbbb';
+    preparar(e);
+    e.video.duration = 300;
+    e.video.posicion = 0;
+    e.revisar(4);
+    e.finAnuncio(300);
+    e.revisar(10);
+    assert.deepEqual(e.adelantos, [], nombre);
+    assert.equal(e.video.muted, false, nombre);
+  }
+});
