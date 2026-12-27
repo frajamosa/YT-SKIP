@@ -1,18 +1,19 @@
 # YT-SKIP — Documento técnico
 
-> **Estado: en desarrollo.** Está construida y validada la entrega E-01: la base, el manifiesto y la ventana para activar o pausar. La extensión todavía **no actúa sobre YouTube**. Lo marcado «Pendiente (E-0x)» es lo que exige la especificación (`openspec/changes/saltar-anuncios-video/`) y se documentará cuando esa entrega esté validada por QA; hasta entonces no debe leerse como construido.
+> **Estado: candidata en validación.** El desarrollo está completo y validado por QA en local (entregas E-01, E-02, E-03 y la corrección M-01). **Falta la prueba con anuncios y patrocinios reales en Chrome**: casi todo lo que sigue se comprobó contra una imitación local del reproductor, no contra YouTube. La sección 11 separa lo comprobado de lo que no.
 
-| Entrega | Contenido | Tareas | Estado |
-|---|---|---|---|
-| E-01 | Base, manifiesto y ventana de control | 1.x | Validada por QA |
-| E-02 | Salto de anuncios | 2.x | Pendiente |
-| E-03 | Salto de patrocinios | 3.x | Pendiente |
+| Entrega | Contenido | Estado |
+|---|---|---|
+| E-01 | Base, manifiesto y ventana de control | Validada por QA |
+| E-02 | Salto de anuncios | Validada por QA |
+| E-03 | Salto de patrocinios | Validada por QA |
+| M-01 | Protección del video elegido en las transiciones de anuncios | Validada por QA |
 
 ## 1. Propósito y alcance
 
 Extensión de Chrome de uso personal que salta los anuncios de video de `www.youtube.com` y los patrocinios grabados dentro del video.
 
-Capacidades definidas en la especificación:
+La especificación está en `openspec/changes/saltar-anuncios-video/`:
 
 | Capacidad | Qué cubre | Especificación |
 |---|---|---|
@@ -29,56 +30,80 @@ Fuera de alcance:
 - Bloquear solicitudes de red o eludir los avisos de YouTube contra bloqueadores.
 - Publicar en Chrome Web Store.
 
+Shorts y transmisiones en vivo no se nombran en la especificación: solo se exige que la extensión no los rompa.
+
 Objetivos de diseño: código pequeño, fácil de reparar y comprobable sin conexión.
 
 ## 2. Arquitectura y componentes
 
 Proyecto solo de frontend: sin base de datos y sin backend propio. YouTube no ofrece una API para esto, así que la extensión observa el reproductor en la página.
 
-Componentes construidos (E-01):
-
-- **Estado compartido** (`extension/src/estado.js`): lee, guarda y avisa los cambios del estado activa o en pausa. Lo usa la ventana de control y lo usará el script de YouTube.
-- **Ventana de control** (`extension/popup/`): se abre desde el ícono de la extensión, muestra si está activa o en pausa y permite cambiarlo con mouse o teclado.
-
-Componentes decididos y aún no documentados:
-
-- **Content script** aislado en `www.youtube.com`: observa el reproductor y actúa sobre él. Pendiente (E-02). En E-01 el manifiesto no declara ningún script en YouTube.
-- **Módulo de selectores**: único lugar donde viven los selectores de YouTube. Pendiente (E-02).
-- **Lógica separada del DOM**, para poder probarla con `node --test`.
-- **Service worker, condicional**: solo si el content script no puede consultar SponsorBlock directamente. En E-01 no hay service worker; si hace falta se sabrá en E-03.
-
 ```mermaid
 flowchart LR
-    V["Ventana de control<br>popup/popup.js"] -->|leer / guardar| E["estado.js"]
+    subgraph pagina["Pestaña de www.youtube.com (script de contenido)"]
+        C["contenido.js<br>conecta todo"]
+        SEL["selectores.js<br>HTML de YouTube"]
+        A["anuncios.js"]
+        P["patrocinios.js"]
+        AV["aviso.js"]
+        C --> SEL
+        C --> A
+        C --> P
+        P -. "al saltar" .-> AV
+    end
+    V["Ventana de control<br>popup/"] -->|leer / guardar| E["estado.js"]
+    C -->|leer| E
     E <--> S[("chrome.storage.local<br>clave «activa»")]
     S -. "onChanged" .-> E
-    E -. "alCambiar" .-> V
-    E -. "alCambiar" .-> C["Script de YouTube<br>Pendiente (E-02)"]
+    C -->|"mensaje «tramos» + id"| SW["Service worker<br>servicio.js + sponsorblock.js"]
+    SW -->|"GET con prefijo de 5 caracteres"| API[("API de SponsorBlock")]
 ```
+
+| Componente | Archivo | Qué hace |
+|---|---|---|
+| Estado compartido | `extension/src/estado.js` | Lee, guarda y avisa los cambios de activa o en pausa |
+| Ventana de control | `extension/popup/` | Muestra el estado y permite cambiarlo |
+| Selectores | `extension/src/selectores.js` | Único lugar con datos del HTML de YouTube |
+| Salto de anuncios | `extension/src/anuncios.js` | Decide cuándo silenciar, pulsar «Omitir», adelantar y reponer |
+| Salto de patrocinios | `extension/src/patrocinios.js` | Decide cuándo saltar un tramo y recuerda los ya saltados |
+| Aviso | `extension/src/aviso.js` | Muestra «Patrocinio saltado» sobre el reproductor |
+| Script de contenido | `extension/src/contenido.js` | Escucha la página y llama a los anteriores |
+| Consulta de tramos | `extension/src/sponsorblock.js` | Arma la consulta a SponsorBlock y valida la respuesta |
+| Service worker | `extension/src/servicio.js` | Recibe el pedido de tramos y hace la consulta |
+
+La lógica (`anuncios.js`, `patrocinios.js`, `sponsorblock.js`, `estado.js`) no busca nada en el documento por su cuenta: recibe por parámetro el video, el reloj, los selectores o la función de red. Por eso se prueba con `node --test`, sin navegador.
 
 ### Cómo se comparte código entre archivos
 
-Los archivos de la extensión son **scripts clásicos**, no módulos ES: cada uno es una función que se ejecuta al cargarse y publica lo suyo en el objeto global `globalThis.YTSkip` (por ejemplo `globalThis.YTSkip.estado`). Se eligió así porque los scripts de contenido de Chrome no pueden ser módulos ES, y el mismo archivo debe servir en la ventana, en YouTube y en las pruebas.
+Los archivos de la extensión son **scripts clásicos**, no módulos ES: cada uno es una función que se ejecuta al cargarse y publica lo suyo en el objeto global `globalThis.YTSkip` (por ejemplo `globalThis.YTSkip.estado`). Se eligió así porque los scripts de contenido de Chrome no pueden ser módulos ES, y el mismo archivo debe servir en la ventana, en YouTube, en el service worker y en las pruebas.
 
-Consecuencia: el orden de carga importa. `popup.html` carga `../src/estado.js` antes que `popup.js`. Las pruebas, que sí son módulos ES, importan el archivo por su efecto (`import '../extension/src/estado.js'`) y leen `globalThis.YTSkip`.
+Consecuencias:
+
+- **El orden de carga importa.** El manifiesto carga en YouTube, en este orden: `estado.js`, `selectores.js`, `anuncios.js`, `patrocinios.js`, `aviso.js` y `contenido.js`, que usa a todos los anteriores. `popup.html` carga `../src/estado.js` antes que `popup.js`.
+- El service worker sí es un módulo (`"type": "module"`), pero solo para poder cargar `sponsorblock.js` con `import './sponsorblock.js'`; después lo usa por `globalThis.YTSkip`.
+- Las pruebas, que son módulos ES, importan cada archivo por su efecto y leen `globalThis.YTSkip`.
+
+El script de contenido corre en el mundo aislado de Chrome: comparte el documento con YouTube, pero no sus variables. `globalThis.YTSkip` no es visible para la página.
 
 ## 3. Estructura del repositorio
 
 | Ruta | Contenido |
 |---|---|
-| `extension/manifest.json` | Manifiesto V3: permisos, íconos y ventana |
-| `extension/icons/` | Íconos `icono-16.png`, `icono-32.png`, `icono-48.png` e `icono-128.png` |
-| `extension/src/estado.js` | Estado activa o en pausa, compartido |
+| `extension/manifest.json` | Manifiesto V3 |
+| `extension/icons/` | Íconos de 16, 32, 48 y 128 px |
 | `extension/popup/popup.html`, `popup.css`, `popup.js` | Ventana de control |
-| `tests/estado.test.js` | Pruebas del estado, con un almacén falso |
-| `tests/permisos.test.js` | Revisión automática del manifiesto y del código de `extension/` |
+| `extension/src/` | Los ocho archivos de la tabla anterior |
+| `tests/estado.test.js`, `permisos.test.js`, `anuncios.test.js`, `patrocinios.test.js`, `sponsorblock.test.js` | Pruebas sin navegador |
 | `tests/navegador/navegador.js` | Abre un Chromium aislado con la extensión cargada |
-| `tests/navegador/ventana.test.js` | Pruebas de la ventana en un Chromium real |
+| `tests/navegador/youtube.js` | Sirve la imitación en `www.youtube.com` y corta toda salida a internet |
+| `tests/navegador/ventana.test.js`, `anuncios.test.js`, `patrocinios.test.js` | Pruebas en un Chromium real |
+| `tests/paginas/reproductor.html`, `simulador.js` | Imitación local del reproductor de YouTube |
 | `package.json`, `package-lock.json` | Comandos de prueba y dependencia de desarrollo |
-| `docs/` | Documentación |
+| `docs/documento-tecnico.md` | Este documento |
+| `docs/YT-SKIP/` | Manual de uso, e instalación y actualización |
 | `openspec/` | Especificación del proyecto |
 
-Todo lo que Chrome carga está en `extension/`; nada fuera de esa carpeta forma parte de la extensión instalada. El script de YouTube y las páginas locales que imitan el reproductor: Pendiente (E-02).
+Todo lo que Chrome carga está en `extension/`; nada fuera de esa carpeta forma parte de la extensión instalada.
 
 ## 4. Modelo de datos
 
@@ -91,7 +116,9 @@ No hay base de datos. El único dato que se guarda es el estado de la extensión
 - **Sin valor guardado significa activa.** Así la primera instalación queda activa sin escribir nada. La regla es `valor !== false`: cualquier cosa distinta de `false` se lee como activa, y si el valor se borra la extensión vuelve a estar activa.
 - Al guardar, el valor se convierte siempre a booleano.
 - Se usa el área `local`, no `sync`: el estado no sale del navegador ni se copia a otros equipos.
-- El estado se conserva al cerrar y volver a abrir el navegador (validado por QA).
+- El estado se conserva al cerrar y volver a abrir el navegador.
+
+Todo lo demás vive en la memoria de cada pestaña y se pierde al recargarla: los tramos del video, los tramos ya saltados y lo que la extensión recuerda del anuncio en curso. No se guarda historial de videos.
 
 ## 5. Interfaces
 
@@ -105,9 +132,7 @@ Se publica en `globalThis.YTSkip.estado`:
 | `guardar(activa, almacen?)` | Guarda el estado como booleano |
 | `alCambiar(aviso, almacen?)` | Llama a `aviso(activa)` cada vez que cambia la clave `activa` del área `local`; ignora otras claves y otras áreas |
 
-El parámetro opcional `almacen` es por defecto `chrome.storage`. Existe para que las pruebas pasen un almacén falso y la lógica se pueda probar sin navegador.
-
-Los errores de `chrome.storage` no se capturan aquí: la promesa se rechaza y decide quien llama.
+El parámetro opcional `almacen` es por defecto `chrome.storage`; las pruebas pasan un almacén falso. Los errores de `chrome.storage` no se capturan aquí: la promesa se rechaza y decide quien llama.
 
 ### 5.2 Ventana de control (`extension/popup/`)
 
@@ -125,11 +150,92 @@ Comportamiento (`popup.js`):
 
 Accesibilidad y apariencia: se usa con teclado (Tab para llegar, Espacio para cambiar) y el foco es visible. Sigue el tema claro u oscuro del sistema (`prefers-color-scheme`) y quita la animación con `prefers-reduced-motion`. El idioma de la página es `es-419`. Ancho fijo de 260 px.
 
-### 5.3 Comunicación entre partes de la extensión
+### 5.3 Selectores (`extension/src/selectores.js`)
 
-No hay mensajes entre partes. Todas leen y escriben la misma clave, y se enteran de los cambios por el evento `chrome.storage.onChanged`. Así un cambio hecho en la ventana llega a todas las ventanas y pestañas abiertas sin recargarlas. QA lo comprobó entre dos ventanas de control; el efecto sobre una pestaña de YouTube es de E-02.
+Único archivo con datos del HTML de YouTube. Si YouTube cambia, se corrige aquí. Se publica en `globalThis.YTSkip.selectores`:
 
-### 5.4 Manifiesto (`extension/manifest.json`)
+| Función | Devuelve | Dato de YouTube que usa |
+|---|---|---|
+| `reproductor(documento?)` | El reproductor, o `null` | Elemento con id `movie_player` |
+| `video(reproductor)` | El video, o `null` | `video.html5-main-video` dentro del reproductor |
+| `idVideo(ubicacion?)` | El identificador del video, o `null` fuera de la página del video | Ruta `/watch`, parámetro `v` |
+| `hayAnuncio(reproductor)` | `true` si el reproductor lleva la marca de anuncio | Clase `ad-showing` |
+| `anuncioInterrumpe(reproductor)` | `true` si el anuncio ocupa el lugar del video | Clases `ad-showing` y `ad-interrupting` juntas |
+| `botonOmitir(reproductor)` | El primer botón de omitir que se puede usar, o `null` | `.ytp-skip-ad-button`, `.ytp-ad-skip-button-modern`, `.ytp-ad-skip-button` |
+
+Un botón «se puede usar» si no está deshabilitado (`disabled` o `aria-disabled="true"`) y es visible según `checkVisibility` (considera `display`, `visibility` y `opacity`). El botón de YouTube existe oculto antes de poder usarse; por eso no basta con que exista. No se usa el texto del botón, así que no depende del idioma.
+
+Qué se comprobó de estos datos el 26-dic-2026:
+
+- **Visto en YouTube real, con un anuncio:** el reproductor, el video, las dos marcas y `.ytp-skip-ad-button`. El anuncio usa el mismo elemento `<video>` que el video elegido.
+- **Visto solo en el código del reproductor de YouTube, no en un anuncio:** las otras dos clases del botón, y un caso con `ad-showing` sin `ad-interrupting`.
+
+### 5.4 Salto de anuncios (`extension/src/anuncios.js`)
+
+`globalThis.YTSkip.crearSaltoAnuncios({ selectores?, ahora? })` devuelve:
+
+| Función | Qué hace |
+|---|---|
+| `revisar(reproductor, id?)` | Mira el estado del reproductor y actúa. Se llama muchas veces; es segura de repetir |
+| `terminar()` | Repone el silencio y la velocidad previos y olvida el anuncio en curso |
+| `enCurso()` | `true` mientras se atiende un anuncio |
+
+También publica `debeAdelantar(datos)`, la regla pura que decide si se adelanta. El detalle está en la sección 6.1.
+
+### 5.5 Salto de patrocinios (`extension/src/patrocinios.js`)
+
+`globalThis.YTSkip.crearSaltoPatrocinios({ consultar, avisar, ahora? })` devuelve:
+
+| Función | Qué hace |
+|---|---|
+| `cambiarVideo(id, video)` | Registra qué video indica la dirección de la página |
+| `contenidoNuevo(idPagina)` | Avisa que el `<video>` empezó a cargar otro contenido |
+| `pedirTramos()` | Pide los tramos del video actual, una sola vez por video |
+| `revisar(video, hayAnuncio)` | Salta el tramo en que esté la reproducción, si corresponde |
+
+También publica `unirTramos(tramos, duracionVideo)`. `consultar(id)` debe devolver una promesa con la lista de tramos; `avisar()` se llama después de cada salto. El detalle está en la sección 6.2.
+
+### 5.6 Consulta a SponsorBlock (`extension/src/sponsorblock.js`)
+
+Publica `consultarTramos`, `leerTramos`, `prefijoHash` e `idValido`.
+
+`consultarTramos(id, { pedir?, limite? })` devuelve siempre una lista, nunca un error:
+
+1. Si `id` no tiene la forma de un identificador de video (11 caracteres entre letras, números, `_` y `-`), devuelve `[]` sin consultar.
+2. Calcula el SHA-256 del identificador y toma los primeros 5 caracteres en hexadecimal.
+3. Hace una sola solicitud:
+
+   ```
+   GET https://sponsor.ajay.app/api/skipSegments/<prefijo>?category=sponsor&actionType=skip&service=YouTube
+   ```
+
+   con `credentials: 'omit'` (sin cookies), `referrerPolicy: 'no-referrer'` y un límite de 5 segundos (`AbortSignal.timeout`).
+4. Si la respuesta no es correcta (por ejemplo 404, 429 o 500), si se agota el tiempo, si se corta la conexión o si el cuerpo no es JSON, devuelve `[]`.
+
+**404 es la respuesta normal cuando nadie ha marcado tramos**, no una falla del servicio.
+
+`leerTramos(respuesta, id)` valida la respuesta. Como se consulta por prefijo, la respuesta trae varios videos: se queda solo con el que tiene `videoID` igual al identificador, y de sus `segments`, solo los de `category: "sponsor"` y `actionType: "skip"` con un tramo válido (inicio y fin numéricos, inicio no negativo, fin mayor que el inicio). Los tramos inválidos se descartan uno a uno, sin descartar el resto. Devuelve `[{ inicio, fin, duracion }]`, en segundos; `duracion` es el `videoDuration` del tramo, o 0 si no se conoce.
+
+### 5.7 Service worker (`extension/src/servicio.js`)
+
+Atiende un solo mensaje interno:
+
+| Mensaje | Respuesta |
+|---|---|
+| `{ tipo: 'tramos', id }` | La lista que devuelve `consultarTramos(id)` |
+
+Cualquier otro mensaje se ignora. El identificador completo del video viaja solo dentro de la extensión, del script de contenido al service worker; hacia SponsorBlock sale únicamente el prefijo.
+
+### 5.8 Aviso (`extension/src/aviso.js`)
+
+`globalThis.YTSkip.avisar(reproductor, texto)` agrega al reproductor un `<div data-yt-skip="aviso" role="status">` con el texto, centrado y a 15 % del borde superior, y lo quita a los 3 segundos. Tiene `pointer-events: none`: no recibe clics ni foco, y queda lejos de los controles. Solo hay un aviso a la vez: uno nuevo reemplaza al anterior. El texto que usa la extensión es «Patrocinio saltado».
+
+### 5.9 Comunicación entre partes de la extensión
+
+- **Estado:** no hay mensajes. Todas las partes leen la misma clave y se enteran de los cambios por `chrome.storage.onChanged`. Así un cambio hecho en la ventana llega a todas las pestañas abiertas sin recargarlas.
+- **Tramos:** el script de contenido pide los tramos al service worker con `chrome.runtime.sendMessage` (5.7).
+
+### 5.10 Manifiesto (`extension/manifest.json`)
 
 | Campo | Valor |
 |---|---|
@@ -138,63 +244,137 @@ No hay mensajes entre partes. Todas leen y escriben la misma clave, y se enteran
 | `minimum_chrome_version` | `120` |
 | `permissions` | `["storage"]` |
 | `host_permissions` | `https://www.youtube.com/*` y `https://sponsor.ajay.app/*` |
+| `background` | `src/servicio.js`, de tipo módulo |
+| `content_scripts` | Los seis archivos de la sección 2, solo en `https://www.youtube.com/*`, con `run_at: document_idle` |
 | `action.default_popup` | `popup/popup.html` |
 
-No declara `content_scripts`, `background`, `web_accessible_resources`, `externally_connectable`, `content_security_policy` ni permisos opcionales. El sitio de SponsorBlock ya está declarado, pero en E-01 la extensión no hace ninguna solicitud de red.
+No declara `web_accessible_resources`, `externally_connectable`, `content_security_policy` ni permisos opcionales.
 
-`tests/permisos.test.js` protege estas reglas: falla si aparece otro permiso, otro sitio, código remoto (`eval`, `new Function`, `importScripts`, `import()` o recursos cargados por dirección externa), una dirección que no sea de `https://sponsor.ajay.app`, otra vía de red (`XMLHttpRequest`, `sendBeacon`, `WebSocket`, `EventSource`) o un archivo nombrado en el manifiesto que no exista. Si más adelante se agregan scripts de contenido, exige que solo coincidan con `https://www.youtube.com/*`.
+`tests/permisos.test.js` protege estas reglas. Falla si aparece otro permiso u otro sitio; si un script de contenido coincide con algo que no sea `https://www.youtube.com/*`; si hay código remoto (`eval`, `new Function`, `importScripts`, `import()` o recursos cargados por dirección externa); si el código nombra una dirección que no sea de `https://sponsor.ajay.app`; si usa otra vía de red (`XMLHttpRequest`, `sendBeacon`, `WebSocket`, `EventSource`); si falta un archivo nombrado en el manifiesto; o si el service worker importa algo de fuera de la extensión.
 
 ## 6. Flujos principales
 
-Aquí se resume el comportamiento exigido; el detalle y los escenarios están en cada `spec.md`. Los tiempos son requisitos, no mediciones.
+### 6.0 Cuándo se revisa la página (`contenido.js`)
+
+`revisar()` es la única entrada. Se dispara por:
+
+- Un `MutationObserver` sobre el atributo `class` del reproductor, que es donde YouTube pone las marcas de anuncio.
+- Los eventos `timeupdate`, `durationchange`, `ratechange` y `playing` del video. Se capturan en el documento, así siguen sirviendo aunque YouTube reemplace el elemento `<video>` y con la pestaña en segundo plano.
+- El evento `yt-navigate-finish`, con el que YouTube avisa que cambió de página sin recargar.
+- Un temporizador propio: cada 500 ms con el video normal y cada 50 ms mientras hay un anuncio en curso.
+
+En cada revisión, con la extensión activa: busca el reproductor (y mueve el observador si cambió), llama a `anuncios.revisar`, a `patrocinios.pedirTramos` y a `patrocinios.revisar`.
+
+Además:
+
+- El evento `loadstart` del video indica que empezó a cargar otro contenido (`patrocinios.contenidoNuevo`).
+- En `pagehide` se llama a `anuncios.terminar`, para que al salir en mitad de un anuncio YouTube no recuerde el silencio puesto por la extensión.
+- Toda acción va dentro de `sinFallar`, que captura cualquier error: un fallo de la extensión no llega a la página, y se reintenta en la revisión siguiente.
 
 ### 6.1 Salto de anuncios
 
-- Si el botón de omitir está visible y habilitado, se acciona en un máximo de 1 segundo, sin depender del idioma de la página.
-- Si el anuncio no tiene botón, o sigue en reproducción después de accionarlo, se silencia y se adelanta hasta su final, en un máximo de 1 segundo desde que se conoce su duración.
-- Al volver el video elegido se restauran el silencio y la velocidad que había antes del anuncio, aunque la persona los cambie durante el anuncio. El video elegido nunca se silencia, adelanta ni cambia de velocidad, y el nivel de volumen no se modifica.
-- Sigue funcionando con varios anuncios seguidos y al pasar de un video a otro sin recargar la página.
-- Si faltan o cambiaron los elementos esperados, la página sigue funcionando y no hay errores no controlados.
+Solo se interviene con **las dos marcas juntas** (`ad-showing` y `ad-interrupting`). YouTube usa `ad-showing` sola en otros casos, con el video elegido en curso.
 
-Detección: observador de cambios, más una revisión periódica solo mientras dura el anuncio.
+```mermaid
+flowchart TD
+    R["revisar()"] --> M{"¿Las dos marcas<br>de anuncio?"}
+    M -- no --> T["Si había anuncio: reponer silencio y velocidad.<br>Sin ninguna marca: anotar duración y<br>velocidad del video elegido"]
+    M -- sí --> I["Primera vez: recordar silencio,<br>velocidad y duración del video elegido"]
+    I --> S["Silenciar"]
+    S --> B{"¿Botón de omitir<br>utilizable y no pulsado?"}
+    B -- sí --> CL["Pulsarlo una vez"]
+    B -- no --> D
+    CL --> D{"¿Se cumplen las cinco<br>condiciones para adelantar?"}
+    D -- sí --> F["Llevar la posición al final"]
+    D -- no --> E["Esperar la próxima revisión"]
+```
 
-Implementación: Pendiente (E-02).
+**Mientras no hay anuncio**, la extensión no toca nada: solo anota la duración y la velocidad del video elegido, para reconocerlo después.
+
+**Al empezar el anuncio** recuerda el silencio y la velocidad que había, y silencia. No cambia el nivel de volumen ni la velocidad: usa solo la propiedad `muted`.
+
+**El botón de omitir** se pulsa en cuanto se puede usar, una sola vez por botón.
+
+**Se adelanta** (posición = duración) solo si se cumplen las cinco condiciones de `debeAdelantar`:
+
+| Condición | Constante | Para qué |
+|---|---|---|
+| La duración es conocida (finita y mayor que 0) | — | Sin duración no hay dónde ir. El anuncio queda en silencio hasta que se conozca |
+| La duración difiere en 1 s o más de la del video elegido | `mismaDuracion` | Si es la misma, lo que se ve es todavía el video elegido con la marca puesta |
+| La duración lleva 400 ms sin cambiar | `DURACION_ESTABLE` | La marca y el contenido del `<video>` no cambian en el mismo instante |
+| Pasaron 300 ms desde que se pulsó «Omitir» | `ESPERA_PULSACION` | Darle tiempo a la pulsación. Si YouTube la ignora, se adelanta igual |
+| La posición está a más de 0,1 s del final | `MARGEN_FINAL` | No repetir el salto |
+
+**Varios anuncios seguidos:** cuando la duración cambia, se toma como un anuncio nuevo; el plazo de 400 ms empieza otra vez y el botón se puede volver a pulsar.
+
+**Al terminar** (se quita alguna de las dos marcas) se reponen el silencio y la velocidad recordados, aunque la persona los haya cambiado durante el anuncio. Si YouTube reemplazó el elemento `<video>` al terminar, se reponen también en el nuevo, porque hereda el silencio puesto por la extensión.
+
+**Qué velocidad se repone.** El reproductor vuelve a velocidad 1 justo antes del anuncio, y eso no lo eligió la persona. Por eso, si la velocidad pasó a 1 hace menos de 100 ms (`VELOCIDAD_ESTABLE`), se repone la anterior. Si no se sabe cuál era, no se toca.
+
+#### Protección del video elegido (M-01)
+
+El riesgo más grave es adelantar hasta el final el video que la persona eligió. Puede pasar porque el anuncio y el video usan el mismo elemento `<video>`, y la marca de anuncio no se quita en el mismo instante en que cambia el contenido. Hay dos defensas:
+
+1. **Por duración.** Lo que la extensión vio sin ninguna marca durante 500 ms (`CONFIRMAR_ELEGIDO`) queda confirmado como video elegido. Nada que dure lo mismo se adelanta.
+2. **Por espera.** Lo que aparece con la marca puesta debe mantener su duración 400 ms antes de adelantarse. Cubre el caso en que el video elegido todavía no se había visto, como en un anuncio previo: si la marca se quita antes de esos 400 ms, no pasa nada.
+
+Además, la extensión reconoce un caso en que el anuncio carga **antes** que su marca: si aparece un contenido nuevo, aún no confirmado, en la misma página del video que ya se estaba viendo, es el anuncio de un corte intermedio (`llegoElAnuncio`), y se compara contra la duración del video anterior, no contra la suya.
+
+Límites de esta protección: ver sección 11.
 
 ### 6.2 Salto de patrocinios
 
-- Al entrar en un tramo de la categoría patrocinio, la reproducción continúa desde su final en un máximo de 1 segundo. Si hay tramos superpuestos o contiguos, desde el final del último.
-- Los tramos de otras categorías, o con una acción distinta de saltar (`skip`), se reproducen completos.
-- Cada salto muestra un aviso breve que no tapa los controles ni quita el foco, y que desaparece solo entre 2 y 5 segundos después.
-- Si la persona retrocede a un tramo ya saltado durante la misma reproducción, este se reproduce completo. La reproducción termina al cambiar de video o recargar; repetir el mismo video o pausar y reactivar la extensión no la termina.
-- Solo se aplican los tramos del video que se está viendo, y nunca mientras se muestra un anuncio de YouTube.
-- Un tramo no se salta si la duración registrada con él es mayor que 0 y difiere en más de 2 segundos de la del video.
-- Sin tramos, o si SponsorBlock no responde, tarda más de 5 segundos o entrega datos inválidos, no se salta ningún patrocinio y los anuncios se siguen saltando. Si la respuesta mezcla tramos válidos e inválidos, se ignoran solo los inválidos.
+**Saber qué video se ve.** Al pasar de un video a otro sin recargar, la dirección de la página cambia antes que el contenido del `<video>` (unos 300 ms en lo observado). `cambiarVideo` crea el registro del video nuevo y anota que el elemento `<video>` todavía muestra el anterior; hasta que llegue el `loadstart` del contenido nuevo no se salta nada. Así no se aplican los tramos de un video sobre otro.
 
-Implementación: Pendiente (E-03).
+**Pedir los tramos.** Una vez por video, con la extensión activa. La respuesta se guarda en el registro del video que la pidió: si llega cuando la persona ya abrió otro, se queda en un registro descartado y no se aplica.
+
+**Saltar.** En cada revisión, `patrocinios.revisar` no hace nada si:
+
+- hay un anuncio (basta la marca `ad-showing`): se trata como anuncio y no como patrocinio;
+- la duración del video lleva menos de 200 ms sin cambiar (`VIDEO_ESTABLE`), o no es finita, como en una transmisión en vivo;
+- el video está en pausa o cambiando de posición;
+- no hay tramos, o la posición cae en un tramo ya saltado.
+
+Si no, toma los tramos, descarta los que traen una duración mayor que 0 que difiere en más de 2 segundos de la del video (`MARGEN_DURACION`: el tramo se marcó sobre otra versión del video), une los que se superponen o se tocan, y busca el que contiene la posición actual. Si lo hay: lo anota como saltado, lleva la posición a su final (o al final del video, si el tramo termina después) y muestra el aviso.
+
+**Una sola vez.** Los tramos saltados se recuerdan mientras dure la reproducción: si la persona retrocede a uno, se reproduce completo. La memoria se conserva al repetir el mismo video y al pausar y reactivar la extensión; se pierde al cambiar de video o recargar.
+
+**Fuera de la página del video** (por ejemplo, el reproductor en miniatura) no se sabe qué video es el nuevo: se descarta el registro y no se salta.
 
 ### 6.3 Activar y pausar
 
-- Un solo control activa o pausa anuncios y patrocinios a la vez.
-- Al pausar durante un anuncio se restauran el silencio y la velocidad previos y la extensión deja de intervenir.
-- En pausa no se consulta SponsorBlock.
-- Al reactivar con YouTube abierto, el siguiente anuncio se salta sin recargar, y se consultan los tramos del video abierto.
+Un solo control gobierna anuncios y patrocinios.
 
-El control y el estado guardado están construidos (secciones 4 y 5). Su efecto sobre anuncios y patrocinios: Pendiente (E-02 y E-03).
+- **Al pausar:** se desconecta el observador y se llama a `anuncios.terminar`, que repone silencio y velocidad si había un anuncio en curso. Desde ahí la extensión no pulsa, no silencia, no adelanta, no consulta SponsorBlock y no salta tramos. Lo único que sigue haciendo es registrar qué video indica la página, para no confundirse al reactivar.
+- **Al reactivar:** se revisa de inmediato, sin recargar. Si hay un anuncio en curso, se salta. Si hay un video abierto cuyos tramos no se pidieron, se piden.
+- **Al cargar la página:** se lee el estado guardado. Si antes llega un cambio por `onChanged`, vale ese.
 
 ## 7. Integraciones y dependencias externas
 
-- **YouTube (`www.youtube.com`)**: sin API; se observa el HTML del reproductor, que cambia sin aviso. Los selectores se comprueban contra YouTube real durante el desarrollo, no de memoria.
-- **API de SponsorBlock** (`https://sponsor.ajay.app`): servicio de terceros, única conexión externa de la extensión. La especificación exige consultar con un prefijo de 5 caracteres del hash SHA-256 del identificador del video y la categoría `sponsor`, más, si hace falta, parámetros fijos que no identifican (`actionType=skip`, `service=YouTube`); sin cookies ni `Referer` con el identificador del video. La coincidencia exacta se resuelve en el navegador. No se envían el identificador completo, la cuenta ni un identificador de la persona. El servicio ve la IP de quien consulta.
+- **YouTube (`www.youtube.com`)**: sin API; se observa el HTML del reproductor, que cambia sin aviso. Todos los datos de ese HTML están en `selectores.js` (5.3).
+- **API de SponsorBlock (`https://sponsor.ajay.app`)**: servicio de terceros y única conexión externa de la extensión. Documentación oficial: <https://wiki.sponsor.ajay.app/w/API_Docs>. La consulta se describe en 5.6. El servicio ve la dirección IP de quien consulta y las cabeceras que pone el navegador; no recibe el identificador del video, cookies, `Referer` ni dato alguno de la cuenta. Como la consulta sale del service worker, tampoco lleva el origen de la página de YouTube.
 
-Ruta exacta, formato de respuesta y manejo de errores: Pendiente (E-03).
-
-**Licencia de los datos de SponsorBlock** (comprobada el 26-dic-2026 en su fuente oficial): la API y la base de datos se rigen por CC BY-NC-SA 4.0, salvo permiso explícito de su autor. Fuente: <https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License>, enlazada desde <https://wiki.sponsor.ajay.app/w/API_Docs>. La plantilla de reconocimiento que publica el autor está en <https://gist.github.com/ajayyy/4b27dfc66e33941a45aeaadccb51de71>; el README la sigue. Esas páginas no indican un límite de consultas para la lectura de tramos.
+**Licencia de los datos de SponsorBlock** (comprobada el 26-dic-2026 en su fuente oficial): la API y la base de datos se rigen por CC BY-NC-SA 4.0, salvo permiso explícito de su autor. **No permite uso comercial.** Fuente: <https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License>, enlazada desde la documentación de la API. La plantilla de reconocimiento que publica el autor está en <https://gist.github.com/ajayyy/4b27dfc66e33941a45aeaadccb51de71>; el README la sigue. Esas páginas no indican un límite de consultas para la lectura de tramos.
 
 La extensión no tiene dependencias. La única dependencia de desarrollo es `playwright-core`, que las pruebas de navegador usan para abrir Chromium con la extensión cargada.
 
 ## 8. Configuración
 
-Sin servidores. La única configuración de la extensión es el estado activo o en pausa (sección 4).
+Sin servidores. La única configuración de la extensión es el estado activo o en pausa (sección 4). Los tiempos y márgenes son constantes al inicio de cada archivo:
+
+| Constante | Valor | Archivo |
+|---|---|---|
+| `REVISION_NORMAL` / `REVISION_ANUNCIO` | 500 ms / 50 ms | `contenido.js` |
+| `ESPERA_PULSACION` | 300 ms | `anuncios.js` |
+| `DURACION_ESTABLE` | 400 ms | `anuncios.js` |
+| `CONFIRMAR_ELEGIDO` | 500 ms | `anuncios.js` |
+| `VELOCIDAD_ESTABLE` | 100 ms | `anuncios.js` |
+| `MARGEN_FINAL` | 0,1 s | `anuncios.js` |
+| `MARGEN_DURACION` | 2 s | `patrocinios.js` |
+| `VIDEO_ESTABLE` | 200 ms | `patrocinios.js` |
+| `LARGO_PREFIJO` | 5 | `sponsorblock.js` |
+| `LIMITE_MS` | 5000 ms | `sponsorblock.js` |
+| `DURACION_MS` (aviso) | 3000 ms | `aviso.js` |
 
 Variables de entorno, solo para las pruebas de navegador:
 
@@ -212,24 +392,23 @@ Requiere Node.js 21 o superior: `npm test` pasa patrones de archivos a `node --t
 | Comando | Qué hace |
 |---|---|
 | `npm ci` | Instala la dependencia de desarrollo |
-| `npm test` | Pruebas sin navegador: `tests/*.test.js` (estado y permisos) |
-| `npm run test:navegador` | Pruebas en un Chromium real: `tests/navegador/*.test.js`. Tarda entre 1 y 1,5 minutos |
+| `npm test` | Pruebas sin navegador: `tests/*.test.js`. 62 pruebas |
+| `npm run test:navegador` | Pruebas en un Chromium real: `tests/navegador/*.test.js`. 40 pruebas; tarda cerca de 1,5 minutos |
 | `npx playwright-core install chromium` | Descarga Chromium, si las pruebas de navegador avisan que no hay ninguno |
 
-Las pruebas de navegador crean un perfil temporal, cargan `extension/` en un Chromium aislado, abren la ventana como página (`chrome-extension://<id>/popup/popup.html`) y borran el perfil al terminar. Buscan el Chromium de Playwright o cualquier otra versión que Playwright ya tenga instalada. Como la extensión no tiene service worker, el identificador se lee en `chrome://extensions/`.
+**Pruebas sin navegador.** Ejercitan la lógica con un video, un reloj y un almacén falsos: estado, permisos del manifiesto, reglas de anuncios, reglas de patrocinios y lectura de respuestas de SponsorBlock.
 
-Qué cubren: estado inicial activo, cambio con mouse y con teclado, aviso a otra ventana abierta sin recargar, y conservación de la pausa al cerrar y reabrir el navegador.
+**Pruebas de navegador.** Crean un perfil temporal, cargan `extension/` en un Chromium aislado y borran el perfil al terminar. Buscan el Chromium de Playwright o cualquier otra versión que Playwright ya tenga instalada.
 
-Lo que QA no pudo comprobar en E-01, y queda para la prueba final en Chrome real:
+- `tests/navegador/youtube.js` intercepta toda la red del navegador. Las direcciones de `https://www.youtube.com` se responden con la imitación local (`tests/paginas/`), de modo que el script de contenido se inyecta sin ampliar el manifiesto. Todo lo demás se corta y se anota, salvo `https://sponsor.ajay.app`, que cada prueba responde con datos simulados. **Las pruebas no salen a internet.**
+- `tests/paginas/simulador.js` imita los estados del reproductor que se observaron en YouTube real: un solo `<video>` para anuncio y video elegido, las dos clases mientras hay anuncio, el botón que existe oculto antes de poder usarse y la duración desconocida entre un anuncio y otro. El medio es un audio en silencio generado en el momento; no se usa material ajeno.
+- La ventana de control se prueba abierta como página (`chrome-extension://<id>/popup/popup.html`).
 
-- El clic en el ícono de la barra: la ventana se probó abierta como página.
-- Chrome 120, la versión mínima del manifiesto: se probó en el Chromium de Playwright.
-
-Páginas locales que imitan el reproductor y respuestas simuladas de SponsorBlock: Pendiente (E-02 y E-03). Los anuncios reales no aparecen a pedido: QA valida con páginas locales, y la comprobación final con anuncios reales la hace el dueño del repositorio en su Chrome.
+Hay una prueba intermitente conocida: «salta el tramo, avisa y al retroceder se ve completo» (`tests/navegador/patrocinios.test.js`) falló 2 veces en 12 corridas, las dos con otras pruebas corriendo a la vez, y ninguna en 4 corridas sin nada en paralelo. La causa no se conoce. Si reaparece, hay que guardar la salida completa; la prueba no se modificó.
 
 ### 9.2 Cargar y actualizar en Chrome
 
-Como extensión sin empaquetar, desde la carpeta `extension/`. No hay servidores: el paso a producción se reduce a instalar y actualizar la extensión. Los pasos están en `docs/YT-SKIP/paso-a-produccion.md`, todavía como borrador: nadie los ha ejecutado en Chrome real.
+Como extensión sin empaquetar, desde la carpeta `extension/`. No hay servidores: el paso a producción se reduce a instalar y actualizar la extensión. Los pasos están en `docs/YT-SKIP/paso-a-produccion.md`.
 
 Dos cosas que conviene saber al desarrollar:
 
@@ -238,34 +417,62 @@ Dos cosas que conviene saber al desarrollar:
 
 ## 10. Decisiones de diseño
 
-| Decisión | Por qué |
-|---|---|
-| Content script aislado en `www.youtube.com`; service worker solo si hace falta para consultar SponsorBlock | Mantener el código pequeño |
-| Dos vías para el anuncio: pulsar «Omitir» y, si sigue, silenciar y mover la posición al final | YouTube puede ignorar pulsaciones hechas por código; la segunda vía es obligatoria |
-| Observador de cambios más revisión periódica solo durante el anuncio | No perder estados ni gastar recursos con el video normal |
-| Todos los selectores en un solo módulo | Cuando YouTube cambie su HTML hay un solo archivo por corregir |
-| SponsorBlock para los patrocinios, por prefijo de hash y solo categoría `sponsor` | No enviar el identificador exacto del video; alcance acotado a patrocinios |
-| Un solo control para anuncios y patrocinios | Simplicidad |
-| Lógica separada del DOM | Probarla con `node --test`, sin navegador |
-| Scripts clásicos que publican en `globalThis.YTSkip`, en vez de módulos ES | Los scripts de contenido no pueden ser módulos ES; un mismo archivo sirve en la ventana, en YouTube y en las pruebas |
-| Sin valor guardado significa activa | La primera instalación queda activa sin escribir nada, y un valor borrado no deja la extensión apagada |
-| Sin service worker en E-01 | Solo se agregará si la consulta directa a SponsorBlock no funciona (E-03) |
-| La ventana muestra el cambio antes de guardarlo y, si guardar falla, vuelve al estado real | Respuesta inmediata sin mostrar un estado falso |
-| Estado en `chrome.storage.local` y aviso por su evento de cambios | Que pausar y reactivar tengan efecto en las pestañas abiertas sin recargar |
-| No bloquear solicitudes de red ni eludir la detección de bloqueadores | Fuera de los objetivos del proyecto |
+| Decisión | Por qué | Alternativa descartada |
+|---|---|---|
+| Script de contenido aislado en `www.youtube.com` | Mantener el código pequeño y sin acceso a las variables de la página | — |
+| Dos vías para el anuncio: pulsar «Omitir» y, si sigue, silenciar y mover la posición al final | YouTube puede ignorar pulsaciones hechas por código; la segunda vía es obligatoria | Solo pulsar |
+| Intervenir solo con las dos marcas (`ad-showing` y `ad-interrupting`) | YouTube usa la primera sola en otros casos, con el video elegido en curso | Intervenir con `ad-showing` sola |
+| Observador de cambios más revisión periódica solo durante el anuncio | No perder estados ni gastar recursos con el video normal | Revisar siempre a intervalos cortos |
+| Revisión cada 50 ms durante el anuncio | Cumplir el máximo de 1 s aun con la espera de 400 ms | 100 ms, la primera versión |
+| Todos los selectores en un solo archivo | Cuando YouTube cambie su HTML hay un solo archivo por corregir | — |
+| Reconocer el botón por su clase y por si se puede usar, no por su texto | No depender del idioma; el botón existe oculto antes de poder usarse | Buscar el texto «Omitir» |
+| Silenciar con `muted`, sin tocar el volumen | La especificación prohíbe modificar el nivel de volumen | Bajar el volumen a 0 |
+| No cambiar la velocidad durante el anuncio; solo reponerla | Adelantar con la posición basta | Acelerar el anuncio |
+| Una sola espera de 400 ms antes de adelantar | Protege el video elegido cuando la marca sigue puesta hasta 300 ms. Se sugirió unos 500 ms; se eligieron 400 para dejar margen dentro del máximo de 1 s, porque el peor salto medido era de 733 ms | Una espera más corta, de 200 ms, para lo primero que reemplaza a un video ya conocido: suponía que eso siempre es un anuncio, y QA mostró que puede ser el video elegido |
+| No adelantar nunca algo que dure lo mismo que el video elegido | Es la señal más segura de que todavía se ve ese video | — |
+| Ante la duda, no adelantar | Dejar correr un anuncio en silencio es un error menor; saltarse el video elegido es el peor posible | — |
+| SponsorBlock para los patrocinios, por prefijo de 5 caracteres y solo categoría `sponsor` y acción `skip` | No enviar el identificador exacto del video; alcance acotado a patrocinios | Enviar el identificador completo |
+| Consultar SponsorBlock desde un service worker | Desde la página, cada video sin tramos deja un error 404 en su consola y la consulta lleva el origen de la página. No pide permisos nuevos | Consultar desde el script de contenido, que era el plan inicial: funciona, pero con esos dos inconvenientes |
+| Recordar los tramos saltados por video, en memoria | Respetar a la persona que retrocede para ver el patrocinio | — |
+| Un solo control para anuncios y patrocinios | Simplicidad | — |
+| Lógica separada del documento | Probarla con `node --test`, sin navegador | — |
+| Scripts clásicos que publican en `globalThis.YTSkip`, en vez de módulos ES | Los scripts de contenido no pueden ser módulos ES; un mismo archivo sirve en todos los contextos y en las pruebas | — |
+| Estado en `chrome.storage.local` y aviso por su evento de cambios | Que pausar y reactivar tengan efecto en las pestañas abiertas sin recargar | — |
+| Sin valor guardado significa activa | La primera instalación queda activa sin escribir nada, y un valor borrado no deja la extensión apagada | — |
+| La ventana muestra el cambio antes de guardarlo y, si guardar falla, vuelve al estado real | Respuesta inmediata sin mostrar un estado falso | — |
+| No bloquear solicitudes de red ni eludir la detección de bloqueadores | Fuera de los objetivos del proyecto | — |
 
-Riesgos aceptados:
+## 11. Límites conocidos y lo que falta comprobar
 
-- **YouTube cambia el HTML**: un solo archivo por corregir, y fallo silencioso.
-- **Avisos contra bloqueadores y condiciones de uso de YouTube**: riesgo aceptado por ser de uso personal; no se elude.
-- **Anuncios reales no disponibles a pedido**: ver sección 9.
-- **SponsorBlock es de terceros y sus tramos los marca la comunidad**: puede fallar, faltar o tener errores; ante la duda, no se salta.
+### Límites aceptados
 
-Las decisiones tomadas durante el desarrollo y las alternativas descartadas se agregarán con cada entrega.
+- **Anuncio previo que carga antes que su marca.** En un video recién abierto, si el contenido del anuncio aparece antes que la marca de anuncio, no se distingue del video elegido: queda en silencio y se pulsa «Omitir» si aparece, pero no se adelanta. En un corte intermedio sí se adelanta. Es deliberado: proteger el video elegido pesa más.
+- **Marca de anuncio que tarda en quitarse.** Si YouTube deja la marca puesta sobre el video elegido cerca de 1 segundo, este puede saltar a su final (salvo después de un corte intermedio). Hasta 300 ms está protegido y probado. No se sabe si YouTube real llega a tardar tanto; si ocurre, se verá como un video que empieza en su final o que pasa solo al siguiente.
+- **Anuncio casi tan largo como el video.** Un anuncio cuya duración difiere en menos de 1 segundo de la del video queda en silencio y no se adelanta.
+- **Avance automático al video siguiente.** El salto de patrocinios supone que la dirección de la página cambia antes que el contenido. Se comprobó al hacer clic en otro video, no cuando YouTube avanza solo; si ahí el orden fuera el inverso, los patrocinios de ese video no se saltarían.
+- **YouTube cambia su HTML.** La extensión deja de saltar anuncios, sin romper la página, hasta que se corrija `selectores.js`.
+- **Avisos de YouTube contra bloqueadores.** Pueden aparecer, y usar la extensión puede ir contra las condiciones de uso de YouTube. Riesgo aceptado por ser de uso personal; no se eluden.
+- **Datos de la comunidad.** Los tramos de SponsorBlock pueden faltar o tener errores. Ante la duda, no se salta.
 
-## 11. Historial de cambios
+### Comprobado en YouTube real
+
+- Los selectores, en un anuncio real (5.3).
+- El orden dirección-contenido al hacer clic en otro video.
+- Un patrocinio real saltado con la extensión cargada, en un Chromium aislado y sin sesión: mostró el aviso 3 segundos, consultó solo el prefijo y no arrastró tramos al pasar a otro video. Ese Chromium quedó cargando después del salto; ocurre igual sin la extensión, así que no se atribuye a ella.
+- Transmisiones en vivo reales: quedan intactas, y un anuncio en vivo se salta.
+
+### Sin comprobar
+
+- Que YouTube acepte la pulsación de «Omitir» hecha por código.
+- Que silenciar y adelantar termine un anuncio real, y que después vuelvan el sonido y la velocidad.
+- Cuánto tarda YouTube en quitar la marca después de un anuncio previo.
+- El salto de patrocinios y el aviso en Chrome normal, y el aviso en pantalla completa real.
+- La instalación manual en Chrome, el clic en el ícono de la barra y Chrome 120, la versión mínima del manifiesto. Las pruebas usaron el Chromium de Playwright y abrieron la ventana como página.
+
+## 12. Historial de cambios
 
 | Fecha | ID | Resumen |
 |---|---|---|
 | 2026-12-26 | YT-SKIP | Estructura inicial a partir de la especificación aprobada. Sin código todavía. |
-| 2026-12-26 | YT-SKIP E-01 | Base de la extensión: manifiesto, estado guardado, ventana para activar o pausar y pruebas. Se ajustan los requisitos citados a la especificación precisada (largo del prefijo, volumen, acción `skip`, duración del aviso, duración del video, respuesta mixta) y se anota la licencia de los datos de SponsorBlock. |
+| 2026-12-26 | YT-SKIP E-01 | Base de la extensión: manifiesto, estado guardado, ventana para activar o pausar y pruebas. Se ajustan los requisitos citados a la especificación precisada y se anota la licencia de los datos de SponsorBlock. |
+| 2026-12-26 | YT-SKIP E-02, E-03, M-01 | Salto de anuncios, salto de patrocinios con SponsorBlock desde un service worker, aviso, y protección del video elegido en las transiciones de anuncios. Se describen las interfaces y los flujos reales, las constantes, las pruebas con la imitación del reproductor y los límites conocidos. |
