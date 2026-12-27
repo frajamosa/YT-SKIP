@@ -1,6 +1,6 @@
 # YT-SKIP — Documento técnico
 
-> **Estado: versión 0.1.0, validada en local.** QA validó el commit `43e099e`, que reúne las entregas E-01, E-02, E-03 y las correcciones M-01 y M-02: 34 de 34 escenarios de la especificación, contra una imitación local del reproductor. Además, la persona que la usa la probó en su Chrome y funciona bien; esa prueba no revisó caso por caso. **Casi todo lo que sigue se comprobó contra la imitación, no contra YouTube.** La sección 11 separa lo comprobado de lo que no.
+> **Estado: versión 0.1.0, validada en local.** QA validó el commit `43e099e`, que reúne las entregas E-01, E-02, E-03 y las correcciones M-01 y M-02: 34 de 34 escenarios de la especificación, contra una imitación local del reproductor. Además, la persona que la usa la probó en su Chrome y funciona bien; no se registró qué casos cubrió. **Casi todo lo que sigue se comprobó contra la imitación, no contra YouTube.** La sección 11 separa lo comprobado de lo que no.
 
 | Entrega | Contenido | Estado |
 |---|---|---|

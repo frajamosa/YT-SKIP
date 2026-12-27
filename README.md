@@ -2,7 +2,7 @@
 
 Extensión de Chrome, de uso personal, que salta los anuncios de video de YouTube y los patrocinios grabados dentro del video.
 
-> **Estado.** Versión 0.1.0. Todos los escenarios de la especificación se probaron en local, contra una imitación del reproductor de YouTube. Además, la persona que la usa la probó en su Chrome y funciona bien; esa prueba no revisó caso por caso, así que lo que falta comprobar en YouTube real está en «Límites conocidos».
+> **Estado.** Versión 0.1.0. Todos los escenarios de la especificación se probaron en local, contra una imitación del reproductor de YouTube. Además, la persona que la usa la probó en su Chrome y funciona bien; no se registró qué casos cubrió, así que lo que falta comprobar en YouTube real está en «Límites conocidos».
 
 ## Qué hace
 
@@ -86,7 +86,7 @@ Una prueba automática revisa los permisos, los sitios y que el código no nombr
 - **Anuncios que no se adelantan.** Ante la duda entre un anuncio y el video que elegiste, la extensión no adelanta: el anuncio queda en silencio y corre completo. Pasa con un anuncio que dura casi lo mismo que el video, y puede pasar con el anuncio previo de un video recién abierto.
 - **Video que salta a su final.** Si YouTube tarda en retirar la marca de anuncio, el video elegido puede saltar a su final; la extensión lo devuelve a donde estaba en menos de un segundo. Hay tres casos raros en que vuelve más tarde, no vuelve, o un anuncio ya saltado se oye un instante; no se han visto en YouTube real. El detalle está en la sección 11 del [documento técnico](docs/documento-tecnico.md).
 - **Patrocinios.** Los tramos los marca la comunidad: pueden faltar o tener errores. Si SponsorBlock no responde en 5 segundos o entrega datos inválidos, no se salta ningún patrocinio y los anuncios se siguen saltando. Puede que no se salten en un video al que YouTube avanzó solo.
-- **Sin comprobar caso por caso en YouTube real.** La persona que la usa la probó en su Chrome y funciona bien, pero no se registró qué casos vio. Siguen sin comprobarse uno a uno, entre otros: que el sonido y la velocidad vuelvan como estaban, los patrocinios, el aviso en pantalla completa y los tres casos raros del punto anterior. La lista completa está en la sección 11 del documento técnico.
+- **Sin comprobar caso por caso en YouTube real.** La persona que la usa la probó en su Chrome y funciona bien, pero no se registró qué casos vio. Siguen sin comprobarse uno a uno, entre otros: que el sonido y la velocidad vuelvan como estaban, los patrocinios, el aviso en pantalla completa y los tres casos raros de «Video que salta a su final». La lista completa está en la sección 11 del documento técnico.
 
 ## Reconocimiento
 
