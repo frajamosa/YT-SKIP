@@ -44,7 +44,6 @@
         video,
         silencio: video.muted,
         velocidad: reciente ? elegido.velocidadAnterior ?? elegido.velocidad : elegido.velocidad,
-        silenciado: false,
         duracion: NaN,
         duracionDesde: 0,
         pulsado: null,
@@ -55,9 +54,9 @@
     // Deja el reproductor como estaba antes del anuncio.
     function terminar() {
       if (!anuncio) return;
-      const { video, silencio, velocidad, silenciado } = anuncio;
+      const { video, silencio, velocidad } = anuncio;
       anuncio = null;
-      if (silenciado && video.muted !== silencio) video.muted = silencio;
+      if (video.muted !== silencio) video.muted = silencio;
       if (velocidad !== null && video.playbackRate !== velocidad) video.playbackRate = velocidad;
     }
 
@@ -88,10 +87,7 @@
         anuncio.duracion = video.duration;
         anuncio.duracionDesde = ahora();
       }
-      if (!video.muted) {
-        video.muted = true;
-        anuncio.silenciado = true;
-      }
+      if (!video.muted) video.muted = true;
 
       pulsar(reproductor);
       if (!anuncio) return;

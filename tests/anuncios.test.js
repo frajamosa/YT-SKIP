@@ -228,6 +228,19 @@ test('respeta la velocidad que la persona eligió justo antes del anuncio', () =
   assert.equal(e.video.playbackRate, 1.5);
 });
 
+test('vale lo previo aunque la persona lo cambie durante el anuncio', () => {
+  for (const muted of [true, false]) {
+    const e = escena({ muted, velocidad: 1.25 });
+    e.anuncio(15);
+    e.revisar(5);
+    e.video.muted = !muted;
+    e.video.playbackRate = 2;
+    e.finAnuncio();
+    e.revisar();
+    assert.deepEqual([e.video.muted, e.video.playbackRate, e.video.volume], [muted, 1.25, 0.4]);
+  }
+});
+
 test('al pausar durante un anuncio restaura silencio y velocidad', () => {
   for (const [muted, velocidad] of [[false, 1.5], [true, 1.25]]) {
     const e = escena({ muted, velocidad });
