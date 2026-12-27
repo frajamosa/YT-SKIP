@@ -2,13 +2,13 @@
 
 Extensión de Chrome, de uso personal, para saltar los anuncios de video de YouTube y los patrocinios grabados dentro del video.
 
-> **Estado: en desarrollo.** Todavía no hay una versión que se pueda instalar. Este README describe lo que se decidió construir; cada sección se completará cuando la parte correspondiente esté construida y validada.
+> **Estado: en desarrollo.** Por ahora solo existe la ventana para activar o pausar; la extensión todavía no salta anuncios ni patrocinios. Este README describe lo que se decidió construir; cada sección se completará cuando la parte correspondiente esté construida y validada.
 
 ## Qué hará
 
 - Saltar los anuncios de video de `www.youtube.com`: pulsar «Omitir» cuando exista y, si el anuncio sigue, silenciarlo y adelantarlo hasta su final.
 - Saltar los tramos de patrocinio dentro del video, usando los tramos que la comunidad marca en SponsorBlock. Solo la categoría patrocinio.
-- Devolver al video el sonido y la velocidad que tenía antes del anuncio.
+- Devolver al video el sonido y la velocidad que tenía antes del anuncio, sin tocar el nivel de volumen.
 - Ofrecer un control, desde el ícono de la extensión en Chrome, para activarla o pausarla sin recargar las pestañas abiertas. El estado elegido se conserva al cerrar Chrome.
 
 ## Qué no hará
@@ -34,13 +34,13 @@ Lo que exige la especificación:
 
 - Sin telemetría y sin código remoto.
 - Único permiso: almacenamiento, para recordar si la extensión está activa o en pausa.
-- Únicos sitios: `www.youtube.com` y la API de SponsorBlock.
-- Única conexión externa propia: la consulta de tramos a SponsorBlock. Se envía solo un prefijo corto del hash del identificador del video y la categoría; la coincidencia exacta se resuelve en el navegador. No se envían el identificador completo, la cuenta ni un identificador de la persona.
+- Únicos sitios: `www.youtube.com` y la API de SponsorBlock (`sponsor.ajay.app`).
+- Única conexión externa propia: la consulta de tramos a SponsorBlock. Se envían solo los primeros 5 caracteres del hash SHA-256 del identificador del video y la categoría; la coincidencia exacta se resuelve en el navegador. No se envían el identificador completo, la cuenta ni un identificador de la persona.
 - Con la extensión en pausa no se consulta SponsorBlock.
 
 SponsorBlock es un servicio de terceros y, como cualquier servidor, ve la dirección IP de quien lo consulta.
 
-Esta sección se confirmará contra el manifiesto y el código cuando existan.
+Los permisos y sitios ya están así en el manifiesto y los protege una prueba automática. Lo relativo a la consulta se confirmará cuando esa parte esté construida.
 
 ## Límites conocidos
 
@@ -50,12 +50,14 @@ Esta sección se confirmará contra el manifiesto y el código cuando existan.
 
 ## Reconocimiento
 
-Los tramos de patrocinio provienen de SponsorBlock. La atribución y la licencia de sus datos se escribirán aquí, comprobadas en su fuente oficial.
+Para los patrocinios usará datos de [SponsorBlock](https://sponsor.ajay.app/), bajo licencia [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+Los tramos de patrocinio los marca la comunidad de SponsorBlock. Su API y su base de datos se rigen por esa licencia, según la [página oficial de la licencia](https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License) (consultada el 26 de diciembre de 2026). Este proyecto es personal y sin fines comerciales, no está afiliado a SponsorBlock y no envía ni vota tramos.
 
 ## Desarrollo
 
 - Manifest V3 y JavaScript puro, sin framework, sin bundler y sin dependencias en la extensión.
 - La extensión que se carga en Chrome vive en `extension/`; las pruebas, en `tests/`.
-- Pruebas con `node --test` y páginas HTML locales que imitan los estados del reproductor.
+- Pruebas: `npm ci` una vez; luego `npm test` (sin navegador) y `npm run test:navegador` (en un Chromium real).
 - Especificación: [`openspec/changes/saltar-anuncios-video/`](openspec/changes/saltar-anuncios-video/).
 - Documento técnico: [`docs/documento-tecnico.md`](docs/documento-tecnico.md).
