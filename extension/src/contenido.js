@@ -4,7 +4,7 @@
 
   // Con el video normal solo se busca el reproductor; durante un anuncio se revisa seguido.
   const REVISION_NORMAL = 500;
-  const REVISION_ANUNCIO = 100;
+  const REVISION_ANUNCIO = 50;
 
   const anuncios = crearSaltoAnuncios();
   const patrocinios = crearSaltoPatrocinios({

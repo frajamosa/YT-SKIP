@@ -288,3 +288,74 @@ test('no insiste mientras un adelanto está en curso ni al llegar al final', () 
   e.revisar(10);
   assert.deepEqual(e.adelantos, []);
 });
+
+// Correcciones M-01.
+
+test('la marca sigue puesta 300 ms sobre el video elegido: queda intacto', () => {
+  const casos = {
+    'primer video de la página': (e) => e,
+    'con otro video visto antes': (e) => { e.video.duration = 200; e.revisar(10); },
+    'después de varios anuncios': (e) => { e.anuncio(12); e.revisar(8); },
+  };
+  for (const [nombre, preparar] of Object.entries(casos)) {
+    const e = escena({ duracionVideo: NaN });
+    preparar(e);
+    e.anuncio(15);
+    e.revisar(8);
+    e.adelantos.length = 0;
+    e.video.duration = 300;
+    e.video.posicion = 0;
+    e.revisar(4);
+    e.finAnuncio(300);
+    e.revisar(10);
+    assert.deepEqual(e.adelantos, [], nombre);
+    assert.equal(e.video.muted, false, nombre);
+  }
+});
+
+test('el anuncio carga hasta 400 ms antes que su marca: igual se adelanta y repone lo previo', () => {
+  for (const antes of [1, 4]) {
+    const e = escena({ velocidad: 1.5 });
+    e.revisar(5);
+    e.video.duration = 15;
+    e.video.posicion = 0;
+    e.video.playbackRate = 1;
+    e.revisar(antes);
+    e.clases.add('ad-showing').add('ad-interrupting');
+    const inicio = e.reloj;
+    e.revisar(10);
+    assert.deepEqual(e.adelantos.map(([, a]) => a), [15]);
+    assert.ok(e.adelantos[0][0] - inicio < 1000);
+    e.finAnuncio();
+    e.revisar(10);
+    assert.deepEqual([e.adelantos.length, e.video.muted, e.video.playbackRate], [1, false, 1.5]);
+  }
+});
+
+test('el <video> se reemplaza al terminar el anuncio: el nuevo queda como antes del anuncio', () => {
+  for (const muted of [false, true]) {
+    const e = escena({ muted, velocidad: 1.5 });
+    e.anuncio(15);
+    e.video.playbackRate = 1;
+    e.revisar(5);
+    const anterior = e.video;
+    e.video = { ...anterior, volume: 0.4 };
+    e.finAnuncio();
+    e.revisar();
+    assert.deepEqual([e.video.muted, e.video.playbackRate], [muted, 1.5]);
+    assert.equal(anterior.muted, muted);
+  }
+});
+
+test('nunca toca el volumen: ni al pulsar «Omitir», ni al adelantar, ni al reponer', () => {
+  const e = escena();
+  const cambios = [];
+  Object.defineProperty(e.video, 'volume', { get: () => 0.4, set: (valor) => cambios.push(valor) });
+  e.anuncio(15);
+  e.boton();
+  e.revisar(10);
+  e.finAnuncio();
+  e.revisar();
+  assert.equal(e.pulsaciones.length, 1);
+  assert.deepEqual(cambios, []);
+});

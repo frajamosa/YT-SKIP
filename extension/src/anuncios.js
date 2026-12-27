@@ -2,48 +2,68 @@
 (() => {
   // Tiempo que se le da a la pulsación antes de adelantar.
   const ESPERA_PULSACION = 300;
-  // La duración debe mantenerse este tiempo: al cambiar entre anuncio y video, la marca
-  // de anuncio y el contenido del <video> no cambian en el mismo instante.
-  const DURACION_ESTABLE = 200;
+  // La duración debe mantenerse un tiempo antes de adelantar: la marca de anuncio y el
+  // contenido del <video> no cambian en el mismo instante. Lo primero que reemplaza a un
+  // video ya conocido es un anuncio. Lo que viene después podría ser el video elegido con
+  // la marca todavía puesta, y se espera más.
+  const ESTABLE_PRIMERO = 200;
+  const ESTABLE_DUDOSO = 400;
+  // Lo que lleva menos que esto antes de la marca puede ser ya el anuncio, no el video elegido.
+  const CONFIRMAR_ELEGIDO = 500;
   // Volver a velocidad normal justo antes del anuncio es cosa del reproductor, no de la persona.
   const VELOCIDAD_ESTABLE = 100;
   const MARGEN_FINAL = 0.1;
 
   const conocida = (duracion) => Number.isFinite(duracion) && duracion > 0;
 
-  function debeAdelantar({ duracion, posicion, duracionVideo, msDuracion, msPulsacion }) {
+  const mismaDuracion = (una, otra) => Math.abs(una - otra) < 0.01;
+
+  function debeAdelantar({ duracion, posicion, duracionVideo, msDuracion, msPulsacion, espera = ESTABLE_DUDOSO }) {
     return conocida(duracion)
       // Misma duración que el video elegido: todavía es ese video, no el anuncio.
-      && !(conocida(duracionVideo) && Math.abs(duracion - duracionVideo) < 0.01)
-      && msDuracion >= DURACION_ESTABLE
+      && !mismaDuracion(duracion, duracionVideo)
+      && msDuracion >= espera
       && msPulsacion >= ESPERA_PULSACION
       && posicion < duracion - MARGEN_FINAL;
   }
 
   function crearSaltoAnuncios({ selectores = globalThis.YTSkip.selectores, ahora = () => performance.now() } = {}) {
-    // Lo último visto del video elegido.
-    let elegido = { duracion: NaN, velocidad: null, velocidadAnterior: null, desde: 0 };
+    // Lo que muestra el <video> cuando no hay anuncio, y lo que mostraba antes de eso.
+    const sinElegido = { duracion: NaN, duracionDesde: 0, velocidad: null, velocidadAnterior: null, velocidadDesde: 0 };
+    let visto = sinElegido;
+    let previo = sinElegido;
     let anuncio = null;
 
-    function anotarVelocidad(video) {
-      if (video.playbackRate === elegido.velocidad) return;
-      elegido.velocidadAnterior = elegido.velocidad;
-      elegido.velocidad = video.playbackRate;
-      elegido.desde = ahora();
+    function anotar(video) {
+      if (!conocida(video.duration)) return;
+      if (video.duration !== visto.duracion) {
+        if (confirmado()) previo = visto;
+        visto = { ...sinElegido, duracion: video.duration, duracionDesde: ahora() };
+      }
+      if (video.playbackRate !== visto.velocidad) {
+        visto.velocidadAnterior = visto.velocidad;
+        visto.velocidad = video.playbackRate;
+        visto.velocidadDesde = ahora();
+      }
     }
 
-    function anotarElegido(video) {
-      if (!conocida(video.duration)) return;
-      elegido.duracion = video.duration;
-      anotarVelocidad(video);
+    const confirmado = () => conocida(visto.duracion) && ahora() - visto.duracionDesde >= CONFIRMAR_ELEGIDO;
+
+    // Velocidad que eligió la persona; null si no se sabe, y entonces no se repone.
+    function velocidadElegida() {
+      const { velocidad, velocidadAnterior, velocidadDesde } = visto;
+      if (velocidad !== 1) return velocidad;
+      if (!confirmado()) return previo.velocidad;
+      return ahora() - velocidadDesde < VELOCIDAD_ESTABLE ? velocidadAnterior ?? velocidad : velocidad;
     }
 
     function empezar(video) {
-      const reciente = elegido.velocidad === 1 && ahora() - elegido.desde < VELOCIDAD_ESTABLE;
       anuncio = {
         video,
         silencio: video.muted,
-        velocidad: reciente ? elegido.velocidadAnterior ?? elegido.velocidad : elegido.velocidad,
+        velocidad: velocidadElegida(),
+        duracionVideo: (confirmado() ? visto : previo).duracion,
+        espera: confirmado() ? ESTABLE_PRIMERO : ESTABLE_DUDOSO,
         duracion: NaN,
         duracionDesde: 0,
         pulsado: null,
@@ -51,13 +71,19 @@
       };
     }
 
-    // Deja el reproductor como estaba antes del anuncio.
-    function terminar() {
-      if (!anuncio) return;
-      const { video, silencio, velocidad } = anuncio;
-      anuncio = null;
+    function reponer(video, { silencio, velocidad }) {
       if (video.muted !== silencio) video.muted = silencio;
       if (velocidad !== null && video.playbackRate !== velocidad) video.playbackRate = velocidad;
+    }
+
+    // Deja el reproductor como estaba antes del anuncio. YouTube puede haber cambiado el
+    // elemento <video> justo al terminar, y el nuevo hereda nuestro silencio.
+    function terminar(video = null) {
+      if (!anuncio) return;
+      const terminado = anuncio;
+      anuncio = null;
+      reponer(terminado.video, terminado);
+      if (video && video !== terminado.video) reponer(video, terminado);
     }
 
     function pulsar(reproductor) {
@@ -73,8 +99,8 @@
     function revisar(reproductor) {
       const video = selectores.video(reproductor);
       if (!selectores.anuncioInterrumpe(reproductor)) {
-        terminar();
-        if (video && !selectores.hayAnuncio(reproductor)) anotarElegido(video);
+        terminar(video);
+        if (video && !selectores.hayAnuncio(reproductor)) anotar(video);
         return;
       }
       if (!video) return;
@@ -83,7 +109,10 @@
       anuncio.video = video;
       if (!Object.is(video.duration, anuncio.duracion)) {
         // Empieza otro anuncio, o se acaba de conocer la duración de este.
-        if (conocida(anuncio.duracion)) anuncio.pulsado = null;
+        if (conocida(anuncio.duracion)) {
+          anuncio.pulsado = null;
+          if (!mismaDuracion(anuncio.duracion, anuncio.duracionVideo)) anuncio.espera = ESTABLE_DUDOSO;
+        }
         anuncio.duracion = video.duration;
         anuncio.duracionDesde = ahora();
       }
@@ -95,14 +124,15 @@
       const adelantar = debeAdelantar({
         duracion: video.duration,
         posicion: video.currentTime,
-        duracionVideo: elegido.duracion,
+        duracionVideo: anuncio.duracionVideo,
         msDuracion: ahora() - anuncio.duracionDesde,
         msPulsacion: ahora() - anuncio.pulsadoEn,
+        espera: anuncio.espera,
       });
       if (adelantar && !video.seeking) video.currentTime = video.duration;
     }
 
-    return { revisar, terminar, enCurso: () => anuncio !== null };
+    return { revisar, terminar: () => terminar(), enCurso: () => anuncio !== null };
   }
 
   globalThis.YTSkip ??= {};

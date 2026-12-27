@@ -75,13 +75,13 @@
   }
 
   // Como en YouTube, la URL cambia unos 300 ms antes que el contenido del <video>.
-  async function verVideo(id, { duracion = 60, desde = 0, anuncios = [], historial = true } = {}) {
+  async function verVideo(id, { duracion = 60, desde = 0, anuncios = [], historial = true, ...opciones } = {}) {
     if (historial) history.pushState({}, '', `/watch?v=${id}`);
     if (!reproductor()) crearReproductor();
     await esperar(300);
     actual = { id, duracion };
     if (anuncios.length) {
-      await mostrarAnuncios(anuncios, { volver: desde });
+      await mostrarAnuncios(anuncios, { volver: desde, ...opciones });
     } else {
       await poner(duracion, desde);
     }
@@ -110,10 +110,19 @@
   // Cada anuncio: { duracion, boton: ms hasta que se puede usar, ignoraPulsacion,
   // inhabilitado, idioma, demora: ms con duración desconocida }.
   // Termina cuando el <video> llega al final o se pulsa «Omitir».
-  async function mostrarAnuncios(anuncios, { volver = video().currentTime } = {}) {
+  // marcaAntes / marcaDespues: ms que la marca de anuncio llega después de la fuente del
+  // primer anuncio, o se queda puesta sobre el video elegido.
+  // reemplazar: al terminar, YouTube pone otro <video> que hereda el silencio.
+  async function mostrarAnuncios(anuncios, {
+    volver = video().currentTime, marcaAntes = 0, marcaDespues = 0, reemplazar = false,
+  } = {}) {
     const velocidad = video().playbackRate;
-    reproductor().classList.add('ad-created', 'ad-showing', 'ad-interrupting');
-    anotar('empiezanAnuncios');
+    const marcar = () => {
+      reproductor().classList.add('ad-created', 'ad-showing', 'ad-interrupting');
+      anotar('empiezanAnuncios');
+    };
+    if (marcaAntes) setTimeout(marcar, marcaAntes);
+    else marcar();
     // La marca llega un instante antes que el anuncio.
     await esperar(30);
     for (const anuncio of anuncios) {
@@ -133,8 +142,10 @@
       reproductor()?.querySelector('.ytp-skip-ad-button')?.remove();
     }
     if (!reproductor()) return;
+    if (reemplazar) reemplazarVideo();
     await poner(actual.duracion, volver);
     video().playbackRate = velocidad;
+    if (marcaDespues) await esperar(marcaDespues);
     reproductor().classList.remove('ad-showing', 'ad-interrupting');
     anotar('terminanAnuncios');
   }

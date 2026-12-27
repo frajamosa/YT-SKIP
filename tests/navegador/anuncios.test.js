@@ -25,7 +25,7 @@ test('salto de anuncios con la extensión cargada', { timeout: 120000 }, async (
       pagina,
       ver: (id, opciones) => pagina.evaluate(([i, o]) => simulador.verVideo(i, o), [id, opciones]),
       ajustar: (valores) => pagina.evaluate((v) => Object.assign(simulador.video(), v), valores),
-      empezar: (anuncios) => pagina.evaluate((a) => { simulador.mostrarAnuncios(a); }, anuncios),
+      empezar: (anuncios, opciones) => pagina.evaluate(([a, o]) => { simulador.mostrarAnuncios(a, o); }, [anuncios, opciones]),
       terminar: () => pagina.waitForFunction(() => simulador.registro.at(-1)?.tipo
         && simulador.registro.some((r) => r.tipo === 'terminanAnuncios'), null, { timeout: 8000 }),
       estado: () => pagina.evaluate(() => simulador.estado()),
@@ -127,6 +127,43 @@ test('salto de anuncios con la extensión cargada', { timeout: 120000 }, async (
     assert.deepEqual([e.silencio, e.duracion, e.anuncio], [false, 80, false]);
     assert.ok(e.posicion < 5);
   });
+
+  for (const [nombre, previo] of [['primer video de la página', false], ['con otro video visto antes', true]]) {
+    caso(`la marca sigue 300 ms sobre el video elegido: queda intacto (${nombre})`, async (s) => {
+      if (previo) {
+        await s.ver(ID_B, { duracion: 80 });
+        await s.pagina.waitForTimeout(700);
+      }
+      await s.ver(ID_A, { anuncios: [{ duracion: 15 }], marcaDespues: 300 });
+      await s.pagina.waitForTimeout(500);
+      const e = await s.estado();
+      assert.deepEqual([e.silencio, e.duracion, e.termino], [false, 60, false]);
+      assert.ok(e.posicion < 5, `posición ${e.posicion}`);
+    });
+  }
+
+  for (const marcaAntes of [50, 400]) {
+    caso(`el anuncio carga ${marcaAntes} ms antes que su marca: igual se adelanta`, async (s) => {
+      await s.ver(ID_A);
+      await s.pagina.waitForTimeout(700);
+      await s.empezar([{ duracion: 15 }], { marcaAntes });
+      await s.terminar();
+      menosDeUnSegundo(await s.registro('empiezanAnuncios'), await s.registro('anuncioTerminado'));
+      await s.pagina.waitForTimeout(300);
+      assert.equal((await s.estado()).silencio, false);
+    });
+  }
+
+  for (const muted of [false, true]) {
+    caso(`<video> reemplazado al terminar el anuncio (silencio previo: ${muted ? 'sí' : 'no'})`, async (s) => {
+      await s.ver(ID_A);
+      await s.ajustar({ muted });
+      await s.empezar([{ duracion: 15 }], { reemplazar: true });
+      await s.terminar();
+      await s.pagina.waitForTimeout(300);
+      assert.equal((await s.estado()).silencio, muted);
+    });
+  }
 
   caso('elementos ausentes o cambiados: la página sigue', async (s) => {
     await s.ver(ID_A);
