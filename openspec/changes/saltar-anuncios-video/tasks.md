@@ -16,10 +16,10 @@
 
 ## 3. E-03 Salto de patrocinios
 
-- [ ] 3.1 [front] Consulta a SponsorBlock por prefijo de hash, con límite de tiempo y validación
-- [ ] 3.2 [front] Salto de tramos, superposiciones, retroceso y aviso breve
-- [ ] 3.3 [front] Convivencia con anuncios, pausa y cambio de video
-- [ ] 3.4 [front] Pruebas de cada escenario con respuestas simuladas
+- [x] 3.1 [front] Consulta a SponsorBlock por prefijo de hash, con límite de tiempo y validación
+- [x] 3.2 [front] Salto de tramos, superposiciones, retroceso y aviso breve
+- [x] 3.3 [front] Convivencia con anuncios, pausa y cambio de video
+- [x] 3.4 [front] Pruebas de cada escenario con respuestas simuladas
 
 ## 4. Cierre
 
