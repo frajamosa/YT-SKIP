@@ -31,7 +31,7 @@ La extensión SHALL silenciar y adelantar hasta su final los anuncios que no se 
 - **THEN** el segundo también se salta
 
 ### Requirement: No alterar el video elegido
-La extensión MUST NOT silenciar, adelantar ni cambiar la velocidad del video elegido, y SHALL restaurar el silencio y la velocidad que había antes del anuncio.
+La extensión MUST NOT silenciar, adelantar ni cambiar la velocidad del video elegido, y SHALL restaurar el silencio y la velocidad que había antes del anuncio, aunque la persona los cambie durante el anuncio. MUST NOT modificar el nivel de volumen.
 
 #### Scenario: Video sin anuncios
 - **WHEN** se reproduce un video sin anuncio
