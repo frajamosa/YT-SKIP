@@ -496,3 +496,16 @@ test('lo que estaba en pausa se devuelve en pausa', () => {
   e.revisar(20);
   assert.deepEqual([e.adelantos.map(([, a]) => a), e.video.paused], [[300, 0], true]);
 });
+
+test('equipo lento: el anuncio tarda en llegar al final y no se devuelve', () => {
+  const e = conFinal(escena());
+  e.anuncio(15);
+  e.avanzar(5);
+  e.video.seeking = true;
+  e.avanzar(15);
+  e.video.seeking = false;
+  e.avanzar(4);
+  e.finAnuncio();
+  e.avanzar(10);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [15]);
+});

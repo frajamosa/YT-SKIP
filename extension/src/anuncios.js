@@ -15,6 +15,8 @@
   // que llega al final deja su lugar (YouTube tardó unos 600 ms); si lo adelantado sigue ahí,
   // o la marca se va sin que cambie, era el video elegido y se devuelve a donde estaba.
   const ESPERA_RELEVO = 750;
+  // Con el equipo exigido, el adelanto mismo demora: se cuenta además desde que llegó al final.
+  const ESPERA_EN_FINAL = 500;
   const ESPERA_SIN_MARCA = 100;
   // Si la marca sigue mucho después de devolverlo, sí era un anuncio lento: se adelanta otra vez.
   const REINTENTO = 2000;
@@ -111,12 +113,16 @@
         posicion: video.currentTime,
         enPausa: video.paused,
         en: ahora(),
+        enFinalDesde: null,
         sinMarcaDesde: null,
         reintento: Boolean(adelanto?.deshecho || adelanto?.reintento),
         deshecho: false,
       };
       video.currentTime = video.duration;
     }
+
+    const tardaElRelevo = () => !adelanto.reintento && adelanto.enFinalDesde !== null
+      && ahora() - adelanto.enFinalDesde >= ESPERA_EN_FINAL && ahora() - adelanto.en >= ESPERA_RELEVO;
 
     function deshacerSiEraElElegido(video, conMarca) {
       if (!adelanto || !video) return;
@@ -127,10 +133,9 @@
       if (adelanto.deshecho) return;
       if (conMarca) adelanto.sinMarcaDesde = null;
       else adelanto.sinMarcaDesde ??= ahora();
-      const sigueAhi = conMarca
-        ? !adelanto.reintento && ahora() - adelanto.en >= ESPERA_RELEVO
-        : ahora() - adelanto.sinMarcaDesde >= ESPERA_SIN_MARCA;
-      if (!sigueAhi) return;
+      if (enElFinal(video) && !video.seeking) adelanto.enFinalDesde ??= ahora();
+      else adelanto.enFinalDesde = null;
+      if (!(conMarca ? tardaElRelevo() : ahora() - adelanto.sinMarcaDesde >= ESPERA_SIN_MARCA)) return;
       adelanto.deshecho = true;
       if (!enElFinal(video)) return;
       video.currentTime = adelanto.posicion;
