@@ -1,0 +1,76 @@
+# YT-SKIP — Instalación y actualización
+
+> **BORRADOR.** Falta confirmar:
+> - Todos los pasos en Chrome real: hasta ahora la extensión solo se cargó en un Chromium de pruebas, por línea de comandos.
+> - El texto exacto de los botones de Chrome en español.
+> - La versión que se instala: la extensión todavía no está completa ni publicada en la rama principal.
+> - Chrome 120, la versión mínima que declara el manifiesto, no se probó.
+
+YT-SKIP no tiene servidores ni base de datos. Ponerla en uso es cargarla en Chrome desde una carpeta del computador; actualizarla es reemplazar esa carpeta y recargarla.
+
+## 1. Qué se instala
+
+La carpeta `extension/` del repositorio. Es lo único que Chrome carga; el resto del repositorio (pruebas, documentos, especificación) no forma parte de la extensión.
+
+## 2. Requisitos
+
+- Google Chrome 120 o superior, en computador.
+- El repositorio descargado en una carpeta que **no se vaya a mover ni borrar**: Chrome lee la extensión desde ahí cada vez que se abre.
+- Git, solo si se quiere descargar y actualizar con comandos. Sin Git se puede descargar el repositorio como archivo comprimido desde GitHub y descomprimirlo.
+- No se necesita Node.js para usar la extensión. Solo hace falta para ejecutar las pruebas (ver `docs/documento-tecnico.md`, sección 9).
+
+## 3. Instalar
+
+1. Descargar el repositorio. Con Git, en una terminal, dentro de la carpeta donde quedará:
+
+   ```
+   git clone https://github.com/frajamosa/YT-SKIP.git
+   ```
+
+   Resultado esperado: una carpeta `YT-SKIP` que contiene la carpeta `extension`.
+
+2. En Chrome, abrir la dirección `chrome://extensions`.
+
+3. Activar el interruptor del modo de desarrollador, arriba a la derecha. Resultado esperado: aparece una fila de botones nuevos.
+
+4. Pulsar el botón para cargar una extensión sin empaquetar (el primero de esa fila) y elegir la carpeta `extension`, la que contiene el archivo `manifest.json`. Resultado esperado: aparece una tarjeta «YT-SKIP» sin errores.
+
+5. Fijar el ícono: pulsar el ícono de extensiones (la pieza de rompecabezas) en la barra de Chrome y luego el alfiler junto a YT-SKIP.
+
+6. Recargar las pestañas de YouTube que ya estaban abiertas. Chrome no pone la extensión en páginas cargadas antes de instalarla.
+
+## 4. Verificar
+
+1. Pulsar el ícono de YT-SKIP. Resultado esperado: se abre una ventana con el texto «Activa» y el interruptor encendido.
+2. En `chrome://extensions`, la tarjeta de YT-SKIP no muestra el botón de errores.
+
+La verificación sobre anuncios y patrocinios: Pendiente.
+
+## 5. Actualizar
+
+1. Traer la versión nueva a **la misma carpeta**. Con Git, dentro de la carpeta `YT-SKIP`:
+
+   ```
+   git pull
+   ```
+
+   Sin Git: descargar de nuevo y reemplazar el contenido de la carpeta.
+
+2. En `chrome://extensions`, pulsar el botón de recargar (la flecha circular) en la tarjeta de YT-SKIP.
+
+3. Recargar las pestañas de YouTube abiertas. Si no se recargan, en ellas sigue funcionando la versión anterior, desconectada: no responde al control de activar o pausar.
+
+El estado elegido (activa o en pausa) se conserva al actualizar.
+
+## 6. Volver atrás
+
+Según lo que se necesite:
+
+- **Dejar de usarla un momento**: ponerla en pausa desde su ventana. No requiere recargar nada.
+- **Apagarla del todo sin perder nada**: en `chrome://extensions`, apagar el interruptor de la tarjeta de YT-SKIP y recargar las pestañas de YouTube.
+- **Volver a la versión anterior**: dejar en la carpeta la versión anterior (con Git, `git checkout <commit o etiqueta anterior>`), y repetir los pasos 2 y 3 de «Actualizar».
+- **Quitarla**: en `chrome://extensions`, pulsar el botón de quitar en la tarjeta de YT-SKIP. Chrome borra también el estado guardado. Después se puede borrar la carpeta.
+
+## 7. Configuración
+
+No hay variables de configuración, claves ni cuentas. El único ajuste es activa o en pausa, desde la ventana de la extensión.

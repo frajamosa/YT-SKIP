@@ -207,13 +207,13 @@ Variables de entorno, solo para las pruebas de navegador:
 
 ### 9.1 Pruebas
 
-Requiere Node.js con `node --test`. Desde la raíz del repositorio:
+Requiere Node.js 21 o superior: `npm test` pasa patrones de archivos a `node --test`, y eso existe desde Node 21. `package.json` no fija un mínimo; se probó con Node 24. Desde la raíz del repositorio:
 
 | Comando | Qué hace |
 |---|---|
 | `npm ci` | Instala la dependencia de desarrollo |
 | `npm test` | Pruebas sin navegador: `tests/*.test.js` (estado y permisos) |
-| `npm run test:navegador` | Pruebas en un Chromium real: `tests/navegador/*.test.js` |
+| `npm run test:navegador` | Pruebas en un Chromium real: `tests/navegador/*.test.js`. Tarda entre 1 y 1,5 minutos |
 | `npx playwright-core install chromium` | Descarga Chromium, si las pruebas de navegador avisan que no hay ninguno |
 
 Las pruebas de navegador crean un perfil temporal, cargan `extension/` en un Chromium aislado, abren la ventana como página (`chrome-extension://<id>/popup/popup.html`) y borran el perfil al terminar. Buscan el Chromium de Playwright o cualquier otra versión que Playwright ya tenga instalada. Como la extensión no tiene service worker, el identificador se lee en `chrome://extensions/`.
@@ -229,7 +229,12 @@ Páginas locales que imitan el reproductor y respuestas simuladas de SponsorBloc
 
 ### 9.2 Cargar y actualizar en Chrome
 
-Como extensión sin empaquetar, desde la carpeta `extension/`. No hay servidores: el paso a producción se reduce a instalar y actualizar la extensión. Pasos: Pendiente (cierre), una vez confirmados en Chrome real.
+Como extensión sin empaquetar, desde la carpeta `extension/`. No hay servidores: el paso a producción se reduce a instalar y actualizar la extensión. Los pasos están en `docs/YT-SKIP/paso-a-produccion.md`, todavía como borrador: nadie los ha ejecutado en Chrome real.
+
+Dos cosas que conviene saber al desarrollar:
+
+- Chrome no inyecta la extensión en páginas ya cargadas: después de instalarla o recargarla hay que recargar las pestañas de YouTube abiertas.
+- Tras recargar la extensión, en las pestañas no recargadas sigue corriendo la versión anterior, desconectada: no responde al control de activar o pausar. Esto sale del funcionamiento de Chrome; no se probó.
 
 ## 10. Decisiones de diseño
 
