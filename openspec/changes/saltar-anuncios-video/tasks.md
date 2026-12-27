@@ -14,7 +14,14 @@
 - [ ] 2.4 [front] Cambio de video sin recarga y elementos ausentes
 - [ ] 2.5 [front] Páginas locales de prueba y pruebas de cada escenario
 
-## 3. Cierre
+## 3. E-03 Salto de patrocinios
 
-- [ ] 3.1 [qa] Validar cada escenario e informar qué quedó sin comprobar en YouTube real
-- [ ] 3.2 [docs] README con instalación, documento técnico y manual de usuario
+- [ ] 3.1 [front] Consulta a SponsorBlock por prefijo de hash, con límite de tiempo y validación
+- [ ] 3.2 [front] Salto de tramos, superposiciones, retroceso y aviso breve
+- [ ] 3.3 [front] Convivencia con anuncios, pausa y cambio de video
+- [ ] 3.4 [front] Pruebas de cada escenario con respuestas simuladas
+
+## 4. Cierre
+
+- [ ] 4.1 [qa] Validar cada escenario e informar qué quedó sin comprobar en YouTube real
+- [ ] 4.2 [docs] README con instalación, documento técnico y manual de usuario

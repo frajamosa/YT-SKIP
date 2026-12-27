@@ -1,12 +1,13 @@
 schema: spec-driven
 
 context: |
-  Proyecto: YT-SKIP, extensión de Chrome para uso personal que salta los anuncios de video de YouTube.
+  Proyecto: YT-SKIP, extensión de Chrome para uso personal que salta los anuncios de video de YouTube y los patrocinios dentro del video.
   Stack: Manifest V3, JavaScript puro (módulos sin framework ni bundler), HTML y CSS. Sin dependencias en la extensión.
   Pruebas: `node --test`; páginas HTML locales que imitan los estados del reproductor. Dependencias solo de desarrollo.
   Idioma: documentación, textos de la interfaz y commits en español latinoamericano, sin voseo.
   Estructura: la extensión que se carga en Chrome vive en `extension/`; las pruebas en `tests/`.
   Selectores: todos los selectores de YouTube viven en un solo módulo. Se comprueban contra YouTube real, no de memoria.
-  Privacidad: sin servidores, telemetría ni código remoto. Permisos mínimos.
+  Privacidad: sin telemetría ni código remoto. Única conexión externa: API de SponsorBlock, por prefijo de hash. Permisos mínimos.
+  Repo público: no escribir correos, rutas internas, nombres de la empresa ni datos personales en archivos o commits.
   Git: repo personal en GitHub, rama principal `main`. Los chats del equipo hacen commits locales; el coordinador hace push.
   No tocar: `openspec/` solo lo edita el coordinador.

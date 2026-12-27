@@ -1,6 +1,6 @@
 ## Purpose
 
-Permitir que la persona active o pause la extensión, con permisos mínimos y sin que ningún dato salga del navegador.
+Permitir que la persona active o pause la extensión, con permisos mínimos y sin enviar datos que identifiquen a la persona o al video exacto.
 
 ## ADDED Requirements
 
@@ -38,12 +38,12 @@ La extensión SHALL mostrar en su ventana si está activa o en pausa, con un con
 - **THEN** ve el estado actual y puede cambiarlo con mouse o teclado
 
 ### Requirement: Permisos mínimos y privacidad
-La extensión MUST limitarse a www.youtube.com y al permiso de almacenamiento, y MUST NOT enviar datos ni cargar código remoto.
+La extensión MUST limitarse al permiso de almacenamiento y a los sitios www.youtube.com y la API de SponsorBlock, y MUST NOT cargar código remoto ni enviar datos a otro destino.
 
 #### Scenario: Revisión de permisos
 - **WHEN** se revisa el manifiesto
-- **THEN** el único permiso es el de almacenamiento y el único sitio es www.youtube.com
+- **THEN** el único permiso es el de almacenamiento y los únicos sitios son www.youtube.com y la API de SponsorBlock
 
 #### Scenario: Revisión de red
 - **WHEN** la extensión funciona
-- **THEN** no hace solicitudes de red propias
+- **THEN** sus únicas solicitudes de red propias van a la API de SponsorBlock
