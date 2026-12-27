@@ -1,32 +1,12 @@
 schema: spec-driven
 
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
-
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always include a "Non-goals" section
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
-
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+context: |
+  Proyecto: YT-SKIP, extensión de Chrome para uso personal que salta los anuncios de video de YouTube.
+  Stack: Manifest V3, JavaScript puro (módulos sin framework ni bundler), HTML y CSS. Sin dependencias en la extensión.
+  Pruebas: `node --test`; páginas HTML locales que imitan los estados del reproductor. Dependencias solo de desarrollo.
+  Idioma: documentación, textos de la interfaz y commits en español latinoamericano, sin voseo.
+  Estructura: la extensión que se carga en Chrome vive en `extension/`; las pruebas en `tests/`.
+  Selectores: todos los selectores de YouTube viven en un solo módulo. Se comprueban contra YouTube real, no de memoria.
+  Privacidad: sin servidores, telemetría ni código remoto. Permisos mínimos.
+  Git: repo personal en GitHub, rama principal `main`. Los chats del equipo hacen commits locales; el coordinador hace push.
+  No tocar: `openspec/` solo lo edita el coordinador.

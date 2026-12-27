@@ -1,0 +1,20 @@
+# Tareas
+
+## 1. E-01 Base y control
+
+- [ ] 1.1 [front] Manifiesto MV3, íconos y estructura en `extension/`
+- [ ] 1.2 [front] Ventana para activar o pausar, con estado guardado
+- [ ] 1.3 [front] Pruebas del estado y revisión automática de permisos
+
+## 2. E-02 Salto de anuncios
+
+- [ ] 2.1 [front] Módulo de selectores, comprobado contra YouTube real
+- [ ] 2.2 [front] Detección, pulsación de «Omitir» y adelanto de anuncios
+- [ ] 2.3 [front] Restauración de silencio y velocidad, también al pausar
+- [ ] 2.4 [front] Cambio de video sin recarga y elementos ausentes
+- [ ] 2.5 [front] Páginas locales de prueba y pruebas de cada escenario
+
+## 3. Cierre
+
+- [ ] 3.1 [qa] Validar cada escenario e informar qué quedó sin comprobar en YouTube real
+- [ ] 3.2 [docs] README con instalación, documento técnico y manual de usuario
