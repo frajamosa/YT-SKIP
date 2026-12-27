@@ -25,6 +25,9 @@
     return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
   }
 
+  // YouTube mostró la capa entre 100 y 500 ms después de conocerse la duración del anuncio.
+  const CAPA_TRAS = 150;
+
   const reproductor = () => document.getElementById('movie_player');
   const video = () => document.querySelector('#movie_player video');
   let actual = { id: null, duracion: 0 };
@@ -74,6 +77,36 @@
     await v.play().catch(() => {});
   }
 
+  // Como YouTube, carga el video por partes: solo están los primeros segundos desde «desde». Al
+  // llevarlo a su final, esos datos nunca llegan: «seeking» queda en true, no hay «seeked» ni
+  // «ended» y, si en «limite» ms nadie lo saca de ahí, pasa a otro video.
+  async function ponerPorPartes(segundos, desde, limite) {
+    const v = video();
+    const fuente = new MediaSource();
+    v.src = URL.createObjectURL(fuente);
+    await new Promise((listo) => fuente.addEventListener('sourceopen', listo, { once: true }));
+    const partes = fuente.addSourceBuffer('audio/mpeg');
+    // MP3 en silencio: cuadros de 417 bytes y 26 ms con solo su cabecera.
+    const cuadros = new Uint8Array(417 * 400);
+    for (let n = 0; n < cuadros.length; n += 417) cuadros.set([0xff, 0xfb, 0x90, 0x00], n);
+    partes.timestampOffset = desde;
+    partes.appendBuffer(cuadros);
+    await new Promise((listo) => partes.addEventListener('updateend', listo, { once: true }));
+    fuente.duration = segundos;
+    if (desde) v.currentTime = desde;
+    let pasar = null;
+    v.addEventListener('seeking', () => {
+      clearTimeout(pasar);
+      if (v.currentTime < v.duration - 1) return;
+      pasar = setTimeout(() => {
+        anotar('otroVideo');
+        poner(90);
+      }, limite);
+    });
+    v.addEventListener('seeked', () => anotar('seeked', { posicion: v.currentTime, duracion: v.duration }));
+    await v.play().catch(() => {});
+  }
+
   // Como en YouTube, la URL cambia unos 300 ms antes que el contenido del <video>.
   async function verVideo(id, { duracion = 60, desde = 0, anuncios = [], historial = true, ...opciones } = {}) {
     if (historial) history.pushState({}, '', `/watch?v=${id}`);
@@ -109,15 +142,19 @@
 
   // Cada anuncio: { duracion, boton: ms hasta que se puede usar, ignoraPulsacion,
   // inhabilitado, idioma, demora: ms con duración desconocida, permanece: ms que sigue en su
-  // final con la marca puesta, finales: veces que debe llegar al final, capa: muestra la capa
-  // que YouTube pone sobre los anuncios, capaTras: ms que tarda en aparecer esa capa }.
+  // final con la marca puesta, finales: veces que debe llegar al final, capaTras: ms que tarda en
+  // aparecer la capa que YouTube pone sobre los anuncios, capa: true si aparece de inmediato y
+  // false si no aparece, tarjeta: ms que, ya cortado el anuncio, queda la tarjeta del anunciante:
+  // sin video y con un botón que no reacciona a la pulsación por código }.
   // Termina cuando el <video> llega al final o se pulsa «Omitir».
   // marcaAntes / marcaDespues: ms que la marca de anuncio llega después de la fuente del
   // primer anuncio, o se queda puesta sobre el video elegido.
   // hueco: ms entre que se va la marca y llega el video elegido, con el anuncio aún cargado.
   // reemplazar: al terminar, YouTube pone otro <video> que hereda el silencio.
+  // saltoSinFin: el video elegido carga por partes y su salto al final nunca se completa; son
+  // los ms que se queda ahí antes de pasar a otro video.
   async function mostrarAnuncios(anuncios, {
-    volver = video().currentTime, marcaAntes = 0, marcaDespues = 0, hueco = 0, reemplazar = false,
+    volver = video().currentTime, marcaAntes = 0, marcaDespues = 0, hueco = 0, reemplazar = false, saltoSinFin = 0,
   } = {}) {
     const velocidad = video().playbackRate;
     const marcar = () => {
@@ -142,8 +179,11 @@
       anotar('duracionConocida', { duracion: anuncio.duracion });
       const capa = document.createElement('div');
       capa.className = 'ytp-ad-player-overlay-layout';
+      let sigue = true;
       if (anuncio.capa) reproductor().append(capa);
-      if (anuncio.capaTras) setTimeout(() => reproductor().append(capa), anuncio.capaTras);
+      else if (anuncio.capa !== false) {
+        setTimeout(() => { if (sigue) reproductor()?.append(capa); }, anuncio.capaTras ?? CAPA_TRAS);
+      }
       let faltan = anuncio.finales ?? 1;
       const alFinal = () => {
         faltan -= 1;
@@ -157,12 +197,22 @@
         reproductor().classList.remove('ad-showing', 'ad-interrupting');
         await esperar(hueco);
       }
+      sigue = false;
       capa.remove();
       reproductor()?.querySelector('.ytp-skip-ad-button')?.remove();
+      if (anuncio.tarjeta) {
+        v.removeAttribute('src');
+        v.load();
+        ponerBoton({ boton: 0, ignoraPulsacion: true });
+        await esperar(anuncio.tarjeta);
+        anotar('tarjetaTerminada', { silencio: v.muted });
+        reproductor()?.querySelector('.ytp-skip-ad-button')?.remove();
+      }
     }
     if (!reproductor()) return;
     if (reemplazar) reemplazarVideo();
-    await poner(actual.duracion, volver);
+    if (saltoSinFin) await ponerPorPartes(actual.duracion, volver, saltoSinFin);
+    else await poner(actual.duracion, volver);
     video().playbackRate = velocidad;
     if (marcaDespues) await esperar(marcaDespues);
     reproductor().classList.remove('ad-showing', 'ad-interrupting');

@@ -6,33 +6,37 @@
   // contenido del <video> no cambian en el mismo instante, y lo que aparece podría ser el
   // video elegido con la marca todavía puesta.
   const DURACION_ESTABLE = 400;
+  // Sin una señal de que es un anuncio, puede ser el video elegido con la marca todavía
+  // puesta: se espera a que ella dure más de lo que se demora en irse (hasta 1500 ms).
+  const DURACION_SIN_SENAL = 2000;
   // Lo que lleva menos que esto antes de la marca puede ser ya el anuncio, no el video elegido.
   const CONFIRMAR_ELEGIDO = 500;
   // Volver a velocidad normal justo antes del anuncio es cosa del reproductor, no de la persona.
   const VELOCIDAD_ESTABLE = 100;
   const MARGEN_FINAL = 0.1;
-  // Con la marca puesta, nada distingue siempre al video elegido de otro anuncio. Un anuncio
-  // que llega al final deja su lugar (YouTube tardó entre 0,5 y 1 s); si lo adelantado sigue
-  // ahí y nada indica que era un anuncio, era el video elegido y vuelve a donde estaba.
+  // Respaldo, por si igual se adelantó el video elegido. Un anuncio que llega al final deja su
+  // lugar (YouTube tardó entre 0,5 y 1 s); si lo adelantado sigue ahí y nada indica que era un
+  // anuncio, era el video elegido y vuelve a donde estaba.
   const ESPERA_RELEVO = 750;
   // Con el equipo exigido, el adelanto mismo demora: se cuenta además desde que llegó al final.
   const ESPERA_EN_FINAL = 500;
   // Lo que se sabe del video elegido depende de la dirección de la página. Si el contenido
-  // cambió antes que ella, tras este tiempo sin marca se devuelve igual.
+  // cambió antes que ella, tras este tiempo sin marca se devuelve igual. También es lo más que
+  // se espera a que termine el salto de un anuncio: en YouTube puede no terminar nunca.
   const RESPALDO = 2500;
   // Si la marca sigue mucho después de devolverlo, sí era un anuncio lento: se adelanta otra vez.
-  const REINTENTO = 2000;
+  const REINTENTO = 1250;
 
   const conocida = (duracion) => Number.isFinite(duracion) && duracion > 0;
 
   // YouTube precisa la duración sobre la marcha (se vio pasar de 1064 a 1064,101).
   const mismaDuracion = (una, otra) => Math.abs(una - otra) < 1;
 
-  function debeAdelantar({ duracion, posicion, duracionVideo, msDuracion, msPulsacion }) {
+  function debeAdelantar({ duracion, posicion, duracionVideo, msDuracion, msPulsacion, conSenal = true }) {
     return conocida(duracion)
       // Misma duración que el video elegido: todavía es ese video, no el anuncio.
       && !mismaDuracion(duracion, duracionVideo)
-      && msDuracion >= DURACION_ESTABLE
+      && msDuracion >= (conSenal ? DURACION_ESTABLE : DURACION_SIN_SENAL)
       && msPulsacion >= ESPERA_PULSACION
       && posicion < duracion - MARGEN_FINAL;
   }
@@ -130,6 +134,9 @@
 
     const enElFinal = (video) => video.currentTime >= video.duration - MARGEN_FINAL;
 
+    // Si ya se conoce el video elegido, lo que dura distinto es un anuncio.
+    const otroQueElElegido = (id) => id !== null && anuncio.elegido === id;
+
     function adelantar(video, id) {
       adelanto = {
         video,
@@ -141,13 +148,19 @@
         enFinalDesde: null,
         sinMarcaDesde: null,
         conSuCapa: mostrado.suCapa,
-        // Si ya se conoce el video elegido, lo que dura distinto es un anuncio.
-        otroQueElElegido: id !== null && anuncio.elegido === id,
+        otroQueElElegido: otroQueElElegido(id),
+        conSenal: mostrado.suCapa || otroQueElElegido(id),
         reintento: Boolean(adelanto?.deshecho || adelanto?.reintento),
         deshecho: false,
+        deshechoEn: null,
       };
       video.currentTime = video.duration;
     }
+
+    // Con el equipo exigido, un anuncio tarda en llegar al final. Sin señal de que lo sea no se
+    // espera a que termine el salto.
+    const llego = (video) => enElFinal(video)
+      && (!video.seeking || !adelanto.conSenal || ahora() - adelanto.en >= RESPALDO);
 
     const tardaElRelevo = () => adelanto.enFinalDesde !== null
       && ahora() - adelanto.enFinalDesde >= ESPERA_EN_FINAL && ahora() - adelanto.en >= ESPERA_RELEVO;
@@ -168,13 +181,14 @@
         }
         return;
       }
-      if (enElFinal(video) && !video.seeking) adelanto.enFinalDesde ??= ahora();
+      if (llego(video)) adelanto.enFinalDesde ??= ahora();
       else adelanto.enFinalDesde = null;
       // Con la marca puesta, a un anuncio que no se va le puede servir empezar de nuevo; sin
       // ella volvería a oírse.
       const seQueda = conMarca ? adelanto.reintento || selectores.capaAnuncio(reproductor) : esAnuncio();
       if (seQueda || !tardaElRelevo()) return;
       adelanto.deshecho = true;
+      adelanto.deshechoEn = ahora();
       if (!conMarca) adelanto.otroQueElElegido = false;
       if (!enElFinal(video)) return;
       video.currentTime = adelanto.posicion;
@@ -218,13 +232,14 @@
       pulsar(reproductor);
       if (!anuncio) return;
 
-      if (adelanto?.deshecho && ahora() - adelanto.en < REINTENTO) return;
+      if (adelanto?.deshecho && ahora() - adelanto.deshechoEn < REINTENTO) return;
       const corresponde = debeAdelantar({
         duracion: video.duration,
         posicion: video.currentTime,
         duracionVideo: anuncio.duracionVideo,
         msDuracion: ahora() - anuncio.duracionDesde,
         msPulsacion: ahora() - anuncio.pulsadoEn,
+        conSenal: mostrado.suCapa || otroQueElElegido(id),
       });
       if (corresponde && !video.seeking) adelantar(video, id);
     }
