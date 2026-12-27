@@ -538,7 +538,7 @@ Dos cosas que conviene saber al desarrollar:
   |---|---|---|
   | (a) Anuncio previo sin capa, con el video elegido aún desconocido, que sigue cargado más de unos 450 ms después de irse la marca | No se distingue del video elegido: vuelve a correr, con sonido, hasta que carga el video | Con 300 ms, nada. Con 800 ms suena unos 320 ms; con 1700 ms, unos 1200 ms. Después el video elegido queda bien |
   | (b) El contenido cambia antes que la dirección de la página | El dato «ya se conocía el video elegido» es falso y cuenta como señal: el video elegido se adelanta, y se devuelve por el respaldo de 2,5 s, no en 1 s | Vuelve entre 0,8 y 3,1 s |
-  | (c) La capa de anuncio aparece sobre el video elegido | Se trata como anuncio. **Es el único caso que no se recupera solo** | El video queda en su final y no vuelve en 8 de 9 combinaciones. Si la capa ya estaba puesta de antes, vuelve en unos 1060 ms |
+  | (c) La capa de anuncio aparece sobre el video elegido | Se trata como anuncio. **Es el único caso que no se recupera solo** | El video queda en su final y no vuelve en 8 de 9 combinaciones. Si la capa ya estaba puesta de antes, con la versión 0.1.1 el video no se mueve (probado con marca de 700 y 1500 ms) |
 
   Si (c) aparece en YouTube real, la corrección prevista es aplicarle a la capa el mismo respaldo de 2,5 s de (b).
 - **Pausar justo después de un adelanto equivocado.** Si la persona pausa la extensión en esa espera de menos de 1 segundo, el video queda en su final (6.3). Desde M-03 es más difícil que ocurra.
