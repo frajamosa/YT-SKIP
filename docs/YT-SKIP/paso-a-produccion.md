@@ -47,7 +47,7 @@ La carpeta `extension/` del repositorio. Es lo único que Chrome carga; el resto
 2. En `chrome://extensions`, la tarjeta de YT-SKIP no muestra el botón de errores.
 3. En la misma tarjeta aparece un enlace al service worker, sin errores.
 4. Abrir en YouTube un video con patrocinio conocido. Resultado esperado: al llegar al patrocinio, el video salta y aparece por 3 segundos el aviso «Patrocinio saltado».
-5. Cuando aparezca un anuncio de video. Resultado esperado: queda sin sonido y se corta en uno o dos segundos, o en unos 3 si la extensión no tiene una señal clara de que es un anuncio; el video sigue con el sonido y la velocidad que tenía. Antes de que parta el video suele quedar una tarjeta del anunciante, unos 7 segundos por anuncio, con un botón «Saltar» que la cierra al pulsarlo a mano. Es de YouTube y no indica una falla de la extensión.
+5. Cuando aparezca un anuncio de video. Resultado esperado: queda sin sonido y se corta en uno o dos segundos; si la extensión no tiene una señal clara de que es un anuncio, unos 2 segundos después (2,5 como máximo); el video sigue con el sonido y la velocidad que tenía. Antes de que parta el video suele quedar una tarjeta del anunciante, unos 7 segundos por anuncio, con un botón «Saltar» que la cierra al pulsarlo a mano. Es de YouTube y no indica una falla de la extensión.
 
 Los anuncios no aparecen a pedido: puede hacer falta abrir varios videos. Los pasos 4 y 5 se vieron cumplirse en un Chrome normal con la versión anterior (0.1.0), sin medir cuánto dura el aviso; con la 0.1.1 solo se vio el paso 5, en un navegador de pruebas.
 

@@ -1,6 +1,6 @@
 # YT-SKIP — Documento técnico
 
-> **Estado: versión 0.1.1, validada en local y, en parte, en YouTube real.** QA validó el commit `359544e`, que reúne las entregas E-01, E-02, E-03 y las correcciones M-01, M-02 y M-03: 36 de 36 escenarios de la especificación, contra una imitación local del reproductor. Con esta versión, en un Chromium aislado y sin cuenta, QA comprobó además en YouTube real que los anuncios previos se cortan y que el video elegido no se mueve cuando la marca de anuncio se demora. La persona que la usa probó la versión anterior (0.1.0) en su Chrome y funciona bien; no se registró qué casos cubrió. **Casi todo lo demás se comprobó contra la imitación, no contra YouTube.** La sección 11 separa lo comprobado de lo que no, y con qué versión.
+> **Estado: versión 0.1.1, validada en local y, en parte, en YouTube real.** QA validó el commit `359544e`, que reúne las entregas E-01, E-02, E-03 y las correcciones M-01, M-02 y M-03: 36 de 36 escenarios de la especificación, contra una imitación local del reproductor. Con esta versión, en un Chromium aislado y sin cuenta, QA comprobó además en YouTube real que los anuncios previos se cortan y que el video elegido no se mueve cuando la marca de anuncio se demora hasta 1500 ms (con la marca simulada, porque no se vio demorarse sola). La persona que la usa probó la versión anterior (0.1.0) en su Chrome y funciona bien; no se registró qué casos cubrió. **Casi todo lo demás se comprobó contra la imitación, no contra YouTube.** La sección 11 separa lo comprobado de lo que no, y con qué versión.
 
 | Entrega | Contenido | Estado |
 |---|---|---|
@@ -374,7 +374,7 @@ La idea: un anuncio que llega a su final deja su lugar a otro contenido (en lo o
 | Con la marca puesta | La capa de anuncio está a la vista, o ya se devolvió una vez y se volvió a adelantar |
 | Sin la marca | La capa de anuncio apareció sobre ese contenido; o el video elegido de esa página ya se conocía antes del anuncio, y la marca se fue hace menos de 2,5 s (`RESPALDO`) |
 
-- **Aquí la capa solo cuenta si apareció sobre ese contenido.** Una capa que ya estaba cuando el contenido llegó puede ser la del anuncio anterior y no asegura nada (`mirarCapa`). Para devolver se exige más que para adelantar: la capa que ya estaba al llegar la extensión sirve como señal para adelantar, pero no impide devolver.
+- **Sin la marca, la capa solo cuenta si apareció sobre ese contenido.** Una capa que ya estaba cuando el contenido llegó puede ser la del anuncio anterior y no asegura nada (`mirarCapa`). Con la marca puesta basta con que la capa esté a la vista.
 - **«Ya se conocía el video elegido»** significa que su duración se había visto sin marca y que la dirección de la página sigue indicando ese video. Entonces lo que dura distinto es un anuncio. El plazo de 2,5 s es un respaldo: si el contenido cambió antes que la dirección, ese dato es falso, y pasado el plazo el video se devuelve igual.
 
 **Si lo devuelto era un anuncio lento:**
@@ -382,7 +382,7 @@ La idea: un anuncio que llega a su final deja su lugar a otro contenido (en lo o
 - Con la marca todavía puesta 1250 ms después de devolverlo (`REINTENTO`), se adelanta otra vez, y con la marca puesta ya no se vuelve a devolver.
 - Si la marca se va y las señales dicen que era un anuncio, vuelve a su final, para que no se oiga.
 
-**Qué midió QA.** En local, con la marca puesta entre 450 y 1500 ms, el video elegido no se movió en ninguna prueba. Con una marca de 2,5 y 3,5 s y un salto que no termina nunca, volvió en 0,81 s como máximo, medido desde que parte el salto al final hasta que parte el de vuelta. En YouTube real, ver sección 11.
+**Qué midió QA.** En local, con la marca puesta entre 450 y 1500 ms, el video elegido no se movió en ninguna prueba. Con una marca de 2,5 y 3,5 s y un salto que no termina nunca, volvió en 0,81 s como máximo. En YouTube real, ver sección 11.
 
 **Cómo se cuentan los plazos.** Sin contar las pausas de la propia página: YouTube se detiene a ratos, y en esos lapsos no corre ningún código, tampoco el de la extensión. QA midió pausas de 0,9 a 1,6 s. Por eso un anuncio cortado en 0,77 s de tiempo útil puede verse cortado a los 2 s.
 
@@ -482,7 +482,7 @@ Requiere Node.js 21 o superior: `npm test` pasa patrones de archivos a `node --t
 Hay dos pruebas intermitentes conocidas. Ninguna se modificó; si reaparecen, hay que guardar la salida completa.
 
 - «salta el tramo, avisa y al retroceder se ve completo» (`tests/navegador/patrocinios.test.js`) falló 2 veces en 12 corridas, las dos con otras pruebas corriendo a la vez, y ninguna en 4 corridas sin nada en paralelo. La causa no se conoce.
-- «anuncio que no deja su lugar enseguida» con `permanece: 600` y sin capa (`tests/navegador/relevos.test.js`) falla a veces al correr la suite completa: su tope es 1600 ms y tardó entre 1,7 y 2,7 s. `dev` la vio fallar 2 veces en 5 con el código anterior a M-03 y 7 en 13 con M-03. QA la corrió a solas 10 veces con cada versión, con el procesador sobre el 80 %, y no falló; tampoco en sus 4 corridas de la suite completa. Causa probable: la carga del equipo. No se descarta que M-03 la haga más frecuente con carga.
+- «anuncio que no deja su lugar enseguida» con `permanece: 600` y sin capa (`tests/navegador/relevos.test.js`) falla a veces al correr la suite completa: su tope es 1600 ms y tardó entre 1,7 y 2,7 s. Con el código anterior a M-03, QA la vio fallar en 2 de 4 corridas completas, con el procesador al 100 % y otra sesión probando a la vez, y `dev` en 2 de 5; con M-03, `dev` la vio fallar en 7 de 13. Después QA la corrió a solas 10 veces con cada versión, con el procesador sobre el 80 %, y no falló; tampoco en sus 4 corridas de la suite completa con M-03. Causa probable: la carga del equipo. No se descarta que M-03 la haga más frecuente con carga.
 
 ### 9.2 Cargar y actualizar en Chrome
 
@@ -567,10 +567,11 @@ Cada punto dice con qué versión y dónde se vio. La versión 0.1.0 es la anter
   | 0.1.0, hasta 1500 ms | 8 válidos, en 5 videos | 5; los que volvieron tardaron de 1,5 a 6,1 s | 1 |
 
   Un caso es válido si no hubo anuncio real, la extensión alcanzó a silenciar y la marca duró al menos 450 ms descontando las pausas de la página. Contando todos los casos de 0.1.1 con marca de hasta 1500 ms, son 27 y ninguno se movió.
-- **Por qué fallaba la devolución en 0.1.0:** al llevar el video elegido a su final, YouTube no entrega esos datos y `seeking` queda en verdadero; el evento `seeked` no llegó en ninguno de 29 casos. La devolución esperaba a que el salto terminara.
-- **La capa como señal.** QA la registró en 13 de sus 14 anuncios; en el otro, el corte llegó antes de 2 s, así que lo probable es que la extensión la viera y el registro no. No se vio sobre el video elegido en 156 cargas. Sumando las mediciones de `dev` y de QA, 41 de 44 anuncios mostraron su capa; los otros 3 se cortaron antes de que saliera. Alcance: esos 44 anuncios salen de solo 5 videos.
+- **Causa probable de la falla de la devolución en 0.1.0** (vista con esa versión): al llevar el video elegido a su final, YouTube no entrega esos datos y `seeking` queda en verdadero; el evento `seeked` no llegó en ninguno de 29 casos. La devolución esperaba a que el salto terminara.
+- **La capa como señal.** QA la registró en 13 de sus 14 anuncios; en el otro, el corte llegó antes de 2 s, así que lo probable es que la extensión la viera y el registro no. No se vio sobre el video elegido en 156 cargas.
+- **Medición previa de la capa, anterior a M-03:** 41 de 44 anuncios reales mostraron su capa; los otros 3 se cortaron antes de que saliera. De esos 44, 14 los registró `dev` sin la extensión y 30 salen de registros anteriores de QA, que recalculó el total. Alcance: son anuncios de solo 5 videos.
 
-**Con la versión 0.1.0, en un Chrome normal con cuenta (QA), solo observando el reproductor.** M-03 no cambia el código de patrocinios ni el que repone sonido y velocidad, pero nada de esto se repitió con 0.1.1:
+**Con la versión 0.1.0, en un Chrome normal (QA), solo observando el reproductor.** QA no pudo confirmar cuál de las dos últimas entregas con ese número de versión ejecutaba ese Chrome. M-03 no cambia el código de patrocinios ni el que repone sonido y velocidad, pero nada de esto se repitió con 0.1.1:
 
 - **Anuncios previos:** 12 anuncios de 10 a 60 s, en 7 cargas de 6 videos, cortados en 0,4 a 2,7 s desde que se conoce su duración. 5 de 10 pasaron de 1 s; donde se midió, coincide con pausas de la página.
 - **Anuncio intermedio:** un corte con 2 anuncios (15 y 54 s). El video volvió a la posición en que estaba.
