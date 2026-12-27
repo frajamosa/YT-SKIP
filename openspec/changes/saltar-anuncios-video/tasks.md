@@ -2,9 +2,9 @@
 
 ## 1. E-01 Base y control
 
-- [ ] 1.1 [front] Manifiesto MV3, íconos y estructura en `extension/`
-- [ ] 1.2 [front] Ventana para activar o pausar, con estado guardado
-- [ ] 1.3 [front] Pruebas del estado y revisión automática de permisos
+- [x] 1.1 [front] Manifiesto MV3, íconos y estructura en `extension/`
+- [x] 1.2 [front] Ventana para activar o pausar, con estado guardado
+- [x] 1.3 [front] Pruebas del estado y revisión automática de permisos
 
 ## 2. E-02 Salto de anuncios
 
