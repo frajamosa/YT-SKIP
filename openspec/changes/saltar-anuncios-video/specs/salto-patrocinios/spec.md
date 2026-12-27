@@ -5,7 +5,7 @@ Saltar los tramos de patrocinio grabados dentro de un video de www.youtube.com, 
 ## ADDED Requirements
 
 ### Requirement: Saltar tramos de patrocinio
-La extensión SHALL llevar la reproducción al final de cada tramo de la categoría patrocinio en un máximo de 1 segundo desde que se entra en él. MUST NOT saltar tramos de otras categorías.
+La extensión SHALL llevar la reproducción al final de cada tramo de la categoría patrocinio en un máximo de 1 segundo desde que se entra en él. MUST NOT saltar tramos de otras categorías ni con una acción distinta de saltar (`skip`).
 
 #### Scenario: Tramo marcado
 - **WHEN** la reproducción entra en un tramo marcado como patrocinio
@@ -24,11 +24,15 @@ La extensión SHALL llevar la reproducción al final de cada tramo de la categor
 - **THEN** el video termina con normalidad, sin errores ni repeticiones
 
 ### Requirement: Respetar la decisión de la persona
-La extensión SHALL avisar brevemente cuando salta un patrocinio y MUST NOT volver a saltar un tramo ya saltado si la persona retrocede hasta él durante la misma reproducción.
+La extensión SHALL avisar brevemente cuando salta un patrocinio y MUST NOT volver a saltar un tramo ya saltado si la persona retrocede hasta él durante la misma reproducción. La reproducción termina al cambiar de video o recargar; repetir el mismo video o pausar y reactivar la extensión no la termina.
 
 #### Scenario: Aviso
 - **WHEN** se salta un patrocinio
 - **THEN** aparece un aviso breve que no tapa los controles ni quita el foco
+
+#### Scenario: Duración del aviso
+- **WHEN** aparece el aviso
+- **THEN** desaparece solo entre 2 y 5 segundos después
 
 #### Scenario: La persona retrocede
 - **WHEN** la persona retrocede a un tramo ya saltado
@@ -45,6 +49,10 @@ La extensión SHALL aplicar solo los tramos del video que se está viendo, y MUS
 - **WHEN** se muestra un anuncio de YouTube cuyo tiempo coincide con un tramo
 - **THEN** se trata como anuncio y no como patrocinio
 
+#### Scenario: Duración del video distinta
+- **WHEN** la duración registrada con el tramo es mayor que 0 y difiere en más de 2 segundos de la del video
+- **THEN** ese tramo no se salta
+
 ### Requirement: Funcionar sin el servicio
 La extensión SHALL dejar el video como está si no hay tramos o si SponsorBlock no responde bien, y SHALL seguir saltando anuncios.
 
@@ -56,13 +64,21 @@ La extensión SHALL dejar el video como está si no hay tramos o si SponsorBlock
 - **WHEN** SponsorBlock no responde, tarda más de 5 segundos o entrega datos inválidos
 - **THEN** no se salta ningún patrocinio, no hay errores no controlados y los anuncios se siguen saltando
 
+#### Scenario: Respuesta mixta
+- **WHEN** la respuesta mezcla tramos válidos e inválidos
+- **THEN** se ignoran solo los inválidos
+
 ### Requirement: Consulta con privacidad
-La extensión SHALL consultar los tramos enviando solo un prefijo corto del hash del identificador del video, y MUST NOT enviar el identificador completo, la cuenta ni un identificador de la persona.
+La extensión SHALL consultar los tramos enviando solo un prefijo de 5 caracteres del hash SHA-256 del identificador del video, y MUST NOT enviar el identificador completo, la cuenta ni un identificador de la persona.
 
 #### Scenario: Consulta de tramos
 - **WHEN** se abre un video con la extensión activa
-- **THEN** la solicitud lleva solo el prefijo del hash y la categoría, y la coincidencia exacta se resuelve en el navegador
+- **THEN** la solicitud lleva solo el prefijo del hash, la categoría y, si hace falta, parámetros fijos que no identifican (`actionType=skip`, `service=YouTube`), sin cookies ni `Referer` con el identificador del video, y la coincidencia exacta se resuelve en el navegador
 
 #### Scenario: Extensión en pausa
 - **WHEN** la extensión está en pausa
 - **THEN** no consulta SponsorBlock ni salta patrocinios
+
+#### Scenario: Reactivar con un video abierto
+- **WHEN** la persona reactiva la extensión con un video abierto
+- **THEN** se consultan sus tramos sin recargar
