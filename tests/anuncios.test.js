@@ -576,3 +576,18 @@ test('la marca se va mientras un anuncio devuelto corre de nuevo: vuelve a su fi
   e.avanzar(20);
   assert.deepEqual(e.adelantos.map(([, a]) => a), [15, 0, 15]);
 });
+
+test('el contenido cambia antes que la dirección: el video elegido no se queda en su final', () => {
+  const e = conFinal(escena());
+  e.anuncio(15);
+  e.avanzar(6);
+  e.adelantos.length = 0;
+  e.video.duration = 300;
+  e.video.posicion = 20;
+  e.video.paused = false;
+  e.avanzar(7);
+  e.clases.clear();
+  e.avanzar(60);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [300, 20]);
+  assert.equal(e.video.paused, false);
+});

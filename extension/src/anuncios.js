@@ -17,6 +17,9 @@
   const ESPERA_RELEVO = 750;
   // Con el equipo exigido, el adelanto mismo demora: se cuenta además desde que llegó al final.
   const ESPERA_EN_FINAL = 500;
+  // Lo que se sabe del video elegido depende de la dirección de la página. Si el contenido
+  // cambió antes que ella, tras este tiempo sin marca se devuelve igual.
+  const RESPALDO = 2500;
   // Si la marca sigue mucho después de devolverlo, sí era un anuncio lento: se adelanta otra vez.
   const REINTENTO = 2000;
 
@@ -119,8 +122,11 @@
       }
       if (!selectores.capaAnuncio(reproductor)) mostrado.sinCapa = true;
       else if (mostrado.sinCapa) mostrado.suCapa = true;
-      if (adelanto && mostrado.suCapa) adelanto.esAnuncio = true;
+      if (adelanto && mostrado.suCapa) adelanto.conSuCapa = true;
     }
+
+    const esAnuncio = () => adelanto.conSuCapa
+      || (adelanto.otroQueElElegido && ahora() - adelanto.sinMarcaDesde < RESPALDO);
 
     const enElFinal = (video) => video.currentTime >= video.duration - MARGEN_FINAL;
 
@@ -133,8 +139,10 @@
         enPausa: video.paused,
         en: ahora(),
         enFinalDesde: null,
+        sinMarcaDesde: null,
+        conSuCapa: mostrado.suCapa,
         // Si ya se conoce el video elegido, lo que dura distinto es un anuncio.
-        esAnuncio: mostrado.suCapa || (id !== null && anuncio.elegido === id),
+        otroQueElElegido: id !== null && anuncio.elegido === id,
         reintento: Boolean(adelanto?.deshecho || adelanto?.reintento),
         deshecho: false,
       };
@@ -150,9 +158,11 @@
         adelanto = null;
         return;
       }
+      if (conMarca) adelanto.sinMarcaDesde = null;
+      else adelanto.sinMarcaDesde ??= ahora();
       if (adelanto.deshecho) {
         // Se devolvió un anuncio y quedó corriendo sin la marca: no debe volver a oírse.
-        if (!conMarca && adelanto.esAnuncio) {
+        if (!conMarca && esAnuncio()) {
           adelanto.deshecho = false;
           video.currentTime = video.duration;
         }
@@ -162,9 +172,10 @@
       else adelanto.enFinalDesde = null;
       // Con la marca puesta, a un anuncio que no se va le puede servir empezar de nuevo; sin
       // ella volvería a oírse.
-      const seQueda = conMarca ? adelanto.reintento || selectores.capaAnuncio(reproductor) : adelanto.esAnuncio;
+      const seQueda = conMarca ? adelanto.reintento || selectores.capaAnuncio(reproductor) : esAnuncio();
       if (seQueda || !tardaElRelevo()) return;
       adelanto.deshecho = true;
+      if (!conMarca) adelanto.otroQueElElegido = false;
       if (!enElFinal(video)) return;
       video.currentTime = adelanto.posicion;
       // Al llegar al final, el navegador lo dejó en pausa.
