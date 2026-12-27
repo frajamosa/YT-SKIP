@@ -1,0 +1,153 @@
+// Imita los estados del reproductor de YouTube que se observaron en la página real:
+// un solo <video> para anuncio y video elegido, dos clases mientras hay anuncio, botón
+// que existe oculto antes de poder usarse y duración desconocida entre un anuncio y otro.
+// El medio es un WAV en silencio generado aquí mismo: no se usa material ajeno.
+(() => {
+  const registro = [];
+  const anotar = (tipo, datos = {}) => registro.push({ tipo, ms: performance.now(), ...datos });
+  const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
+
+  window.erroresPagina = [];
+  window.addEventListener('error', (e) => window.erroresPagina.push(String(e.message)));
+  window.addEventListener('unhandledrejection', (e) => window.erroresPagina.push(String(e.reason)));
+
+  function medio(segundos) {
+    const muestras = 8000;
+    const largo = Math.round(segundos * muestras);
+    const bytes = new Uint8Array(44 + largo).fill(128);
+    const vista = new DataView(bytes.buffer);
+    const texto = (donde, valor) => [...valor].forEach((c, i) => vista.setUint8(donde + i, c.charCodeAt(0)));
+    texto(0, 'RIFF'); vista.setUint32(4, 36 + largo, true); texto(8, 'WAVEfmt ');
+    vista.setUint32(16, 16, true); vista.setUint16(20, 1, true); vista.setUint16(22, 1, true);
+    vista.setUint32(24, muestras, true); vista.setUint32(28, muestras, true);
+    vista.setUint16(32, 1, true); vista.setUint16(34, 8, true);
+    texto(36, 'data'); vista.setUint32(40, largo, true);
+    return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+  }
+
+  const reproductor = () => document.getElementById('movie_player');
+  const video = () => document.querySelector('#movie_player video');
+  let actual = { id: null, duracion: 0 };
+
+  function crearVideo() {
+    const nuevo = document.createElement('video');
+    nuevo.className = 'video-stream html5-main-video';
+    for (const evento of ['ended', 'seeking', 'volumechange', 'ratechange']) {
+      nuevo.addEventListener(evento, () => anotar(evento, {
+        posicion: nuevo.currentTime, duracion: nuevo.duration, silencio: nuevo.muted, velocidad: nuevo.playbackRate,
+      }));
+    }
+    return nuevo;
+  }
+
+  function crearReproductor() {
+    reproductor()?.remove();
+    const nuevo = document.createElement('div');
+    nuevo.id = 'movie_player';
+    nuevo.className = 'html5-video-player';
+    const controles = document.createElement('div');
+    controles.className = 'ytp-chrome-bottom';
+    const boton = document.createElement('button');
+    boton.id = 'reproducir';
+    boton.textContent = 'Pausa';
+    controles.append(boton);
+    nuevo.append(crearVideo(), controles);
+    document.getElementById('contenedor').append(nuevo);
+  }
+
+  function reemplazarVideo() {
+    const anterior = video();
+    const nuevo = crearVideo();
+    nuevo.muted = anterior.muted;
+    nuevo.playbackRate = anterior.playbackRate;
+    anterior.pause();
+    anterior.replaceWith(nuevo);
+  }
+
+  async function poner(segundos, desde = 0) {
+    const v = video();
+    const velocidad = v.playbackRate;
+    v.src = medio(segundos);
+    await new Promise((listo) => v.addEventListener('loadedmetadata', listo, { once: true }));
+    v.playbackRate = velocidad;
+    if (desde) v.currentTime = desde;
+    await v.play().catch(() => {});
+  }
+
+  // Como en YouTube, la URL cambia unos 300 ms antes que el contenido del <video>.
+  async function verVideo(id, { duracion = 60, desde = 0, anuncios = [], historial = true } = {}) {
+    if (historial) history.pushState({}, '', `/watch?v=${id}`);
+    if (!reproductor()) crearReproductor();
+    await esperar(300);
+    actual = { id, duracion };
+    if (anuncios.length) {
+      await mostrarAnuncios(anuncios, { volver: desde });
+    } else {
+      await poner(duracion, desde);
+    }
+    document.dispatchEvent(new CustomEvent('yt-navigate-finish'));
+  }
+
+  function ponerBoton({ boton, idioma, ignoraPulsacion, inhabilitado }, omitir) {
+    if (boton === undefined) return;
+    const b = document.createElement('button');
+    b.className = 'ytp-skip-ad-button';
+    b.textContent = { en: 'Skip', ja: 'スキップ' }[idioma] ?? 'Omitir';
+    if (inhabilitado) b.disabled = true;
+    else b.style.display = 'none';
+    b.addEventListener('click', () => {
+      anotar('pulsacion');
+      if (!ignoraPulsacion) omitir();
+    });
+    reproductor().append(b);
+    setTimeout(() => {
+      b.disabled = false;
+      b.style.display = '';
+      anotar('botonListo');
+    }, boton);
+  }
+
+  // Cada anuncio: { duracion, boton: ms hasta que se puede usar, ignoraPulsacion,
+  // inhabilitado, idioma, demora: ms con duración desconocida }.
+  // Termina cuando el <video> llega al final o se pulsa «Omitir».
+  async function mostrarAnuncios(anuncios, { volver = video().currentTime } = {}) {
+    const velocidad = video().playbackRate;
+    reproductor().classList.add('ad-created', 'ad-showing', 'ad-interrupting');
+    anotar('empiezanAnuncios');
+    // La marca llega un instante antes que el anuncio.
+    await esperar(30);
+    for (const anuncio of anuncios) {
+      const v = video();
+      v.removeAttribute('src');
+      v.load();
+      v.playbackRate = 1;
+      anotar('anuncio', { duracion: anuncio.duracion });
+      if (anuncio.demora) await esperar(anuncio.demora);
+      let fin;
+      const terminado = new Promise((listo) => { fin = listo; });
+      ponerBoton(anuncio, () => fin('omitido'));
+      await poner(anuncio.duracion);
+      anotar('duracionConocida', { duracion: anuncio.duracion });
+      v.addEventListener('ended', () => fin('final'), { once: true });
+      anotar('anuncioTerminado', { como: await terminado, silencio: v.muted });
+      reproductor()?.querySelector('.ytp-skip-ad-button')?.remove();
+    }
+    if (!reproductor()) return;
+    await poner(actual.duracion, volver);
+    video().playbackRate = velocidad;
+    reproductor().classList.remove('ad-showing', 'ad-interrupting');
+    anotar('terminanAnuncios');
+  }
+
+  window.simulador = {
+    registro, video, reproductor, crearReproductor, reemplazarVideo, verVideo, mostrarAnuncios,
+    estado: () => {
+      const v = video();
+      return {
+        silencio: v.muted, velocidad: v.playbackRate, volumen: v.volume, posicion: v.currentTime,
+        duracion: v.duration, enPausa: v.paused, termino: v.ended,
+        anuncio: reproductor().classList.contains('ad-showing'),
+      };
+    },
+  };
+})();

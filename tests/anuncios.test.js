@@ -1,0 +1,277 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../extension/src/selectores.js';
+import '../extension/src/anuncios.js';
+
+const { crearSaltoAnuncios, debeAdelantar, selectores } = globalThis.YTSkip;
+
+class ClasesFalsas extends Set {
+  contains(clase) { return this.has(clase); }
+}
+
+// Imita lo que se usa del DOM. El reloj avanza a mano, de a 100 ms por revisión.
+function escena({ muted = false, velocidad = 1, duracionVideo = 200 } = {}) {
+  const e = {
+    reloj: 1000,
+    adelantos: [],
+    pulsaciones: [],
+    video: {
+      muted, playbackRate: velocidad, duration: duracionVideo, seeking: false, volume: 0.4,
+      get currentTime() { return this.posicion; },
+      set currentTime(valor) { this.posicion = valor; e.adelantos.push([e.reloj, valor]); },
+      posicion: 50,
+    },
+    botones: [],
+    clases: new ClasesFalsas(),
+  };
+  e.reproductor = {
+    classList: e.clases,
+    querySelector: () => e.video,
+    querySelectorAll: () => e.botones,
+  };
+  e.salto = crearSaltoAnuncios({ ahora: () => e.reloj });
+  e.revisar = (veces = 1) => {
+    for (let i = 0; i < veces; i += 1) {
+      e.salto.revisar(e.reproductor);
+      e.reloj += 100;
+    }
+  };
+  e.anuncio = (duracion) => {
+    e.clases.add('ad-showing').add('ad-interrupting');
+    e.video.duration = duracion;
+    e.video.posicion = 0;
+  };
+  e.finAnuncio = (duracion = duracionVideo) => {
+    e.clases.clear();
+    e.video.duration = duracion;
+    e.video.posicion = 50;
+  };
+  e.boton = ({ visible = true, disabled = false, aria = null, alPulsar = () => {} } = {}) => {
+    const boton = {
+      visible, disabled, aria,
+      getAttribute: (nombre) => (nombre === 'aria-disabled' ? boton.aria : null),
+      checkVisibility: () => boton.visible,
+      click: () => { e.pulsaciones.push(e.reloj); alPulsar(); },
+    };
+    e.botones = [boton];
+    return boton;
+  };
+  e.revisar(5);
+  return e;
+}
+
+test('pulsa el botón apenas está visible y habilitado', () => {
+  const e = escena();
+  e.anuncio(15);
+  e.boton({ alPulsar: () => e.finAnuncio() });
+  const inicio = e.reloj;
+  e.revisar(10);
+  assert.deepEqual(e.pulsaciones, [inicio]);
+  assert.deepEqual(e.adelantos, []);
+});
+
+test('no pulsa un botón oculto o deshabilitado', () => {
+  const e = escena();
+  e.anuncio(NaN);
+  const boton = e.boton({ visible: false });
+  e.revisar(5);
+  boton.visible = true;
+  boton.disabled = true;
+  e.revisar(5);
+  boton.disabled = false;
+  boton.aria = 'true';
+  e.revisar(5);
+  assert.equal(e.pulsaciones.length, 0);
+  boton.aria = null;
+  e.revisar(5);
+  assert.equal(e.pulsaciones.length, 1);
+});
+
+test('si YouTube ignora la pulsación, adelanta el anuncio en menos de 1 segundo', () => {
+  const e = escena();
+  e.anuncio(15);
+  e.boton();
+  const inicio = e.reloj;
+  e.revisar(10);
+  assert.equal(e.pulsaciones.length, 1);
+  assert.equal(e.video.muted, true);
+  assert.equal(e.adelantos.length, 1);
+  assert.equal(e.adelantos[0][1], 15);
+  assert.ok(e.adelantos[0][0] - inicio < 1000);
+});
+
+test('anuncio sin botón: silencia y adelanta', () => {
+  const e = escena();
+  e.anuncio(15);
+  const inicio = e.reloj;
+  e.revisar(1);
+  assert.equal(e.video.muted, true);
+  e.revisar(9);
+  assert.equal(e.video.currentTime, 15);
+  assert.ok(e.adelantos[0][0] - inicio < 1000);
+});
+
+for (const desconocida of [NaN, Infinity, 0]) {
+  test(`duración aún desconocida (${desconocida}): silencia y espera`, () => {
+    const e = escena();
+    e.anuncio(desconocida);
+    e.revisar(20);
+    assert.equal(e.video.muted, true);
+    assert.deepEqual(e.adelantos, []);
+    e.video.duration = 15;
+    const inicio = e.reloj;
+    e.revisar(10);
+    assert.equal(e.video.currentTime, 15);
+    assert.ok(e.adelantos[0][0] - inicio < 1000);
+  });
+}
+
+test('varios anuncios seguidos: salta todos y restaura lo previo al primero', () => {
+  const e = escena({ velocidad: 1.5 });
+  e.anuncio(13.6);
+  e.video.playbackRate = 1;
+  e.revisar(5);
+  e.anuncio(NaN);
+  e.revisar(3);
+  e.anuncio(15.1);
+  e.boton();
+  e.revisar(6);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [13.6, 15.1]);
+  e.finAnuncio();
+  e.revisar();
+  assert.equal(e.video.muted, false);
+  assert.equal(e.video.playbackRate, 1.5);
+});
+
+test('el mismo botón se vuelve a pulsar en el anuncio siguiente', () => {
+  const e = escena();
+  e.anuncio(13.6);
+  e.boton();
+  e.revisar(5);
+  e.anuncio(15.1);
+  e.revisar(5);
+  assert.equal(e.pulsaciones.length, 2);
+});
+
+test('video sin anuncios: no cambia nada', () => {
+  const e = escena({ velocidad: 1.25 });
+  e.boton();
+  e.revisar(50);
+  assert.deepEqual([e.adelantos, e.pulsaciones], [[], []]);
+  assert.deepEqual([e.video.muted, e.video.playbackRate, e.video.currentTime, e.video.volume], [false, 1.25, 50, 0.4]);
+});
+
+test('la persona ya tenía silencio: sigue silenciado', () => {
+  const e = escena({ muted: true });
+  e.anuncio(15);
+  e.revisar(5);
+  e.finAnuncio();
+  e.revisar();
+  assert.equal(e.video.muted, true);
+});
+
+test('nunca adelanta el video elegido, aunque la marca de anuncio llegue antes o se vaya después', () => {
+  const e = escena({ duracionVideo: 200 });
+  e.clases.add('ad-showing').add('ad-interrupting');
+  e.revisar(20);
+  assert.deepEqual(e.adelantos, []);
+  e.anuncio(15);
+  e.revisar(5);
+  e.video.duration = 200;
+  e.video.posicion = 50;
+  e.revisar(20);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [15]);
+});
+
+test('anuncio previo al video: no adelanta lo que recién reemplaza al anuncio', () => {
+  const e = escena({ duracionVideo: NaN });
+  e.anuncio(15);
+  e.revisar(5);
+  e.video.duration = 300;
+  e.video.posicion = 0;
+  e.revisar(1);
+  e.finAnuncio(300);
+  e.revisar(5);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [15]);
+  assert.equal(e.video.muted, false);
+});
+
+test('con la marca de anuncio que no interrumpe el video no interviene', () => {
+  const e = escena();
+  e.clases.add('ad-showing');
+  e.revisar(20);
+  assert.deepEqual([e.video.muted, e.adelantos], [false, []]);
+});
+
+test('ignora la velocidad que el reproductor pone justo antes del anuncio', () => {
+  const e = escena({ velocidad: 1.5 });
+  e.video.playbackRate = 1;
+  e.salto.revisar(e.reproductor);
+  e.reloj += 20;
+  e.anuncio(15);
+  e.revisar(5);
+  e.finAnuncio();
+  e.revisar();
+  assert.equal(e.video.playbackRate, 1.5);
+});
+
+test('respeta la velocidad que la persona eligió justo antes del anuncio', () => {
+  const e = escena();
+  e.video.playbackRate = 1.5;
+  e.salto.revisar(e.reproductor);
+  e.reloj += 20;
+  e.anuncio(15);
+  e.video.playbackRate = 1;
+  e.revisar(5);
+  e.finAnuncio();
+  e.revisar();
+  assert.equal(e.video.playbackRate, 1.5);
+});
+
+test('al pausar durante un anuncio restaura silencio y velocidad', () => {
+  for (const [muted, velocidad] of [[false, 1.5], [true, 1.25]]) {
+    const e = escena({ muted, velocidad });
+    e.anuncio(NaN);
+    e.video.playbackRate = 1;
+    e.revisar(3);
+    assert.equal(e.video.muted, true);
+    e.salto.terminar();
+    assert.deepEqual([e.video.muted, e.video.playbackRate], [muted, velocidad]);
+    assert.equal(e.salto.enCurso(), false);
+  }
+});
+
+test('elementos ausentes: no lanza errores y restaura si desaparecen a mitad del anuncio', () => {
+  const e = escena();
+  e.salto.revisar(null);
+  e.anuncio(15);
+  e.revisar(1);
+  const { video } = e;
+  e.video = null;
+  e.revisar(2);
+  e.salto.revisar(null);
+  assert.equal(video.muted, false);
+  assert.equal(selectores.video(null), null);
+  assert.equal(selectores.botonOmitir(null), null);
+  assert.equal(selectores.reproductor({ getElementById: () => null }), null);
+});
+
+test('YouTube repone la posición: vuelve a adelantar', () => {
+  const e = escena();
+  e.anuncio(15);
+  e.revisar(5);
+  e.video.posicion = 3;
+  e.revisar(2);
+  assert.equal(e.video.currentTime, 15);
+});
+
+test('no insiste mientras un adelanto está en curso ni al llegar al final', () => {
+  const base = { duracion: 15, posicion: 3, duracionVideo: 200, msDuracion: 500, msPulsacion: Infinity };
+  assert.equal(debeAdelantar(base), true);
+  assert.equal(debeAdelantar({ ...base, posicion: 14.95 }), false);
+  const e = escena();
+  e.anuncio(15);
+  e.video.seeking = true;
+  e.revisar(10);
+  assert.deepEqual(e.adelantos, []);
+});
