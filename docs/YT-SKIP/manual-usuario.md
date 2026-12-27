@@ -2,7 +2,7 @@
 
 Versión 0.1.1.
 
-> YT-SKIP se probó completa en un YouTube de imitación, y la persona que la usa la probó en su Chrome y funciona bien. Las imágenes de este manual se tomaron en un Chrome de pruebas: en el tuyo, algunos textos de Chrome pueden ser distintos.
+> YT-SKIP se probó completa en un YouTube de imitación, y la persona que la usa probó la versión anterior (0.1.0) en su Chrome y funciona bien. Las imágenes de este manual se tomaron en un Chrome de pruebas: en el tuyo, algunos textos de Chrome pueden ser distintos.
 
 ## Qué es YT-SKIP
 
