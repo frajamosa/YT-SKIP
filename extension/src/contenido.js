@@ -32,7 +32,7 @@
       observado = reproductor;
       if (reproductor) observador.observe(reproductor, { attributes: true, attributeFilter: ['class'] });
     }
-    anuncios.revisar(reproductor);
+    anuncios.revisar(reproductor, selectores.idVideo());
     patrocinios.pedirTramos();
     patrocinios.revisar(selectores.video(reproductor), selectores.hayAnuncio(reproductor));
   }

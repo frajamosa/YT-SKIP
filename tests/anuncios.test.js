@@ -12,6 +12,7 @@ class ClasesFalsas extends Set {
 // Imita lo que se usa del DOM. El reloj avanza a mano, de a 100 ms por revisión.
 function escena({ muted = false, velocidad = 1, duracionVideo = 200 } = {}) {
   const e = {
+    id: 'aaaaaaaaaaa',
     reloj: 1000,
     adelantos: [],
     pulsaciones: [],
@@ -32,7 +33,7 @@ function escena({ muted = false, velocidad = 1, duracionVideo = 200 } = {}) {
   e.salto = crearSaltoAnuncios({ ahora: () => e.reloj });
   e.revisar = (veces = 1) => {
     for (let i = 0; i < veces; i += 1) {
-      e.salto.revisar(e.reproductor);
+      e.salto.revisar(e.reproductor, e.id);
       e.reloj += 100;
     }
   };
@@ -358,4 +359,48 @@ test('nunca toca el volumen: ni al pulsar «Omitir», ni al adelantar, ni al rep
   e.revisar();
   assert.equal(e.pulsaciones.length, 1);
   assert.deepEqual(cambios, []);
+});
+
+test('la marca llega con el video elegido recién en pantalla: queda intacto', () => {
+  const casos = {
+    'primer video de la página': escena({ duracionVideo: NaN }),
+    'después de ver otro video': escena({ duracionVideo: 200 }),
+  };
+  for (const [nombre, e] of Object.entries(casos)) {
+    e.revisar(5);
+    e.id = 'bbbbbbbbbbb';
+    e.video.duration = 300;
+    e.video.posicion = 0;
+    e.revisar(3);
+    e.clases.add('ad-showing').add('ad-interrupting');
+    e.revisar(20);
+    assert.deepEqual(e.adelantos, [], nombre);
+    e.anuncio(15);
+    e.revisar(8);
+    assert.deepEqual(e.adelantos.map(([, a]) => a), [15], nombre);
+  }
+});
+
+test('YouTube precisa la duración sobre la marcha: sigue siendo el mismo video', () => {
+  const e = escena({ duracionVideo: 1064 });
+  e.revisar(5);
+  e.video.duration = 1064.101;
+  e.revisar(1);
+  e.clases.add('ad-showing').add('ad-interrupting');
+  e.revisar(20);
+  assert.deepEqual(e.adelantos, []);
+});
+
+test('YouTube precisa la duración del anuncio: no se pulsa dos veces ni se demora más', () => {
+  const e = escena();
+  e.revisar(5);
+  e.anuncio(14);
+  e.boton();
+  const inicio = e.reloj;
+  e.revisar(2);
+  e.video.duration = 13.641;
+  e.revisar(8);
+  assert.equal(e.pulsaciones.length, 1);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [13.641]);
+  assert.ok(e.adelantos[0][0] - inicio <= 400);
 });

@@ -16,7 +16,8 @@
 
   const conocida = (duracion) => Number.isFinite(duracion) && duracion > 0;
 
-  const mismaDuracion = (una, otra) => Math.abs(una - otra) < 0.01;
+  // YouTube precisa la duración sobre la marcha (se vio pasar de 1064 a 1064,101).
+  const mismaDuracion = (una, otra) => Math.abs(una - otra) < 1;
 
   function debeAdelantar({ duracion, posicion, duracionVideo, msDuracion, msPulsacion, espera = ESTABLE_DUDOSO }) {
     return conocida(duracion)
@@ -29,17 +30,18 @@
 
   function crearSaltoAnuncios({ selectores = globalThis.YTSkip.selectores, ahora = () => performance.now() } = {}) {
     // Lo que muestra el <video> cuando no hay anuncio, y lo que mostraba antes de eso.
-    const sinElegido = { duracion: NaN, duracionDesde: 0, velocidad: null, velocidadAnterior: null, velocidadDesde: 0 };
+    const sinElegido = { id: null, duracion: NaN, duracionDesde: 0, velocidad: null, velocidadAnterior: null, velocidadDesde: 0 };
     let visto = sinElegido;
     let previo = sinElegido;
     let anuncio = null;
 
-    function anotar(video) {
+    function anotar(video, id) {
       if (!conocida(video.duration)) return;
-      if (video.duration !== visto.duracion) {
+      if (!mismaDuracion(video.duration, visto.duracion)) {
         if (confirmado()) previo = visto;
-        visto = { ...sinElegido, duracion: video.duration, duracionDesde: ahora() };
+        visto = { ...sinElegido, id, duracionDesde: ahora() };
       }
+      visto.duracion = video.duration;
       if (video.playbackRate !== visto.velocidad) {
         visto.velocidadAnterior = visto.velocidad;
         visto.velocidad = video.playbackRate;
@@ -48,6 +50,10 @@
     }
 
     const confirmado = () => conocida(visto.duracion) && ahora() - visto.duracionDesde >= CONFIRMAR_ELEGIDO;
+
+    // Algo recién aparecido en la misma página del video que ya se veía es el anuncio, que
+    // cargó antes que su marca. Ante la duda es el video elegido, y no se adelanta.
+    const llegoElAnuncio = () => !confirmado() && Boolean(visto.id) && visto.id === previo.id;
 
     // Velocidad que eligió la persona; null si no se sabe, y entonces no se repone.
     function velocidadElegida() {
@@ -62,7 +68,7 @@
         video,
         silencio: video.muted,
         velocidad: velocidadElegida(),
-        duracionVideo: (confirmado() ? visto : previo).duracion,
+        duracionVideo: (llegoElAnuncio() ? previo : visto).duracion,
         espera: confirmado() ? ESTABLE_PRIMERO : ESTABLE_DUDOSO,
         duracion: NaN,
         duracionDesde: 0,
@@ -96,26 +102,27 @@
       boton.click();
     }
 
-    function revisar(reproductor) {
+    // «id» es el video que indica la página, o null fuera de ella.
+    function revisar(reproductor, id = null) {
       const video = selectores.video(reproductor);
       if (!selectores.anuncioInterrumpe(reproductor)) {
         terminar(video);
-        if (video && !selectores.hayAnuncio(reproductor)) anotar(video);
+        if (video && !selectores.hayAnuncio(reproductor)) anotar(video, id);
         return;
       }
       if (!video) return;
 
       if (!anuncio) empezar(video);
       anuncio.video = video;
-      if (!Object.is(video.duration, anuncio.duracion)) {
+      if (!mismaDuracion(video.duration, anuncio.duracion) && !Object.is(video.duration, anuncio.duracion)) {
         // Empieza otro anuncio, o se acaba de conocer la duración de este.
         if (conocida(anuncio.duracion)) {
           anuncio.pulsado = null;
           if (!mismaDuracion(anuncio.duracion, anuncio.duracionVideo)) anuncio.espera = ESTABLE_DUDOSO;
         }
-        anuncio.duracion = video.duration;
         anuncio.duracionDesde = ahora();
       }
+      anuncio.duracion = video.duration;
       if (!video.muted) video.muted = true;
 
       pulsar(reproductor);
