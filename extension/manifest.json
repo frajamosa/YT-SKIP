@@ -6,10 +6,21 @@
   "minimum_chrome_version": "120",
   "permissions": ["storage"],
   "host_permissions": ["https://www.youtube.com/*", "https://sponsor.ajay.app/*"],
+  "background": {
+    "service_worker": "src/servicio.js",
+    "type": "module"
+  },
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["src/estado.js", "src/selectores.js", "src/anuncios.js", "src/contenido.js"],
+      "js": [
+        "src/estado.js",
+        "src/selectores.js",
+        "src/anuncios.js",
+        "src/patrocinios.js",
+        "src/aviso.js",
+        "src/contenido.js"
+      ],
       "run_at": "document_idle"
     }
   ],

@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 
 const leer = (archivo) => readFileSync(new URL(`../paginas/${archivo}`, import.meta.url), 'utf8');
 
-export async function imitarYoutube(contexto) {
+// «sponsorblock» recibe la ruta interceptada y la responde; sin él, el servicio no existe.
+export async function imitarYoutube(contexto, { sponsorblock } = {}) {
   const externas = [];
   await contexto.route(/^(https?|wss?):/, (ruta) => {
     const url = new URL(ruta.request().url());
     if (url.origin !== 'https://www.youtube.com') {
-      externas.push(url.href);
+      externas.push(ruta.request());
+      if (sponsorblock && url.origin === 'https://sponsor.ajay.app') return sponsorblock(ruta, url);
       return ruta.abort();
     }
     if (url.pathname === '/simulador.js') {

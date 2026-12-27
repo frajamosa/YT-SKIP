@@ -14,6 +14,8 @@
   const MARCA_INTERRUMPE = 'ad-interrupting';
   const BOTON_OMITIR = '.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button';
 
+  const RUTA_VIDEO = '/watch';
+
   function utilizable(boton) {
     return !boton.disabled
       && boton.getAttribute('aria-disabled') !== 'true'
@@ -24,6 +26,8 @@
   globalThis.YTSkip.selectores = {
     reproductor: (documento = document) => documento.getElementById(REPRODUCTOR),
     video: (reproductor) => reproductor?.querySelector(VIDEO) ?? null,
+    // Fuera de la página del video devuelve null.
+    idVideo: ({ pathname, search } = location) => (pathname === RUTA_VIDEO ? new URLSearchParams(search).get('v') : null),
     hayAnuncio: (reproductor) => Boolean(reproductor?.classList.contains(MARCA_ANUNCIO)),
     anuncioInterrumpe: (reproductor) => Boolean(reproductor?.classList.contains(MARCA_ANUNCIO)
       && reproductor.classList.contains(MARCA_INTERRUMPE)),

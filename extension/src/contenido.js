@@ -1,12 +1,16 @@
 // Script que corre en www.youtube.com: conecta la página con la lógica de salto.
 (() => {
-  const { estado, selectores, crearSaltoAnuncios } = globalThis.YTSkip;
+  const { estado, selectores, crearSaltoAnuncios, crearSaltoPatrocinios, avisar } = globalThis.YTSkip;
 
   // Con el video normal solo se busca el reproductor; durante un anuncio se revisa seguido.
   const REVISION_NORMAL = 500;
   const REVISION_ANUNCIO = 100;
 
   const anuncios = crearSaltoAnuncios();
+  const patrocinios = crearSaltoPatrocinios({
+    consultar: (id) => chrome.runtime.sendMessage({ tipo: 'tramos', id }),
+    avisar: () => avisar(selectores.reproductor(), 'Patrocinio saltado'),
+  });
   const observador = new MutationObserver(revisar);
   let activa = false;
   let observado = null;
@@ -29,10 +33,18 @@
       if (reproductor) observador.observe(reproductor, { attributes: true, attributeFilter: ['class'] });
     }
     anuncios.revisar(reproductor);
+    patrocinios.pedirTramos();
+    patrocinios.revisar(selectores.video(reproductor), selectores.hayAnuncio(reproductor));
+  }
+
+  // También en pausa, para no confundir de video al reactivar.
+  function seguirVideo() {
+    patrocinios.cambiarVideo(selectores.idVideo(), selectores.video(selectores.reproductor()));
   }
 
   function revisar() {
     clearTimeout(temporizador);
+    sinFallar(seguirVideo);
     if (!activa) return;
     sinFallar(revisarPagina);
     temporizador = setTimeout(revisar, anuncios.enCurso() ? REVISION_ANUNCIO : REVISION_NORMAL);
@@ -57,6 +69,11 @@
   for (const evento of ['timeupdate', 'durationchange', 'ratechange', 'playing']) {
     document.addEventListener(evento, alCambiarVideo, true);
   }
+  document.addEventListener('loadstart', ({ target }) => {
+    if (target !== selectores.video(selectores.reproductor())) return;
+    sinFallar(seguirVideo);
+    patrocinios.contenidoNuevo(selectores.idVideo());
+  }, true);
   document.addEventListener('yt-navigate-finish', revisar);
   // Al salir en mitad de un anuncio, YouTube no debe recordar nuestro silencio.
   window.addEventListener('pagehide', () => sinFallar(anuncios.terminar));

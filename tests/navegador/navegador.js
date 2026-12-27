@@ -41,7 +41,7 @@ export async function abrir(perfil) {
   });
 }
 
-// La extensión no tiene service worker: su id se lee en la página de extensiones.
+// El id de la extensión se lee en la página de extensiones.
 export async function idExtension(contexto) {
   const pagina = await contexto.newPage();
   await pagina.goto('chrome://extensions/');

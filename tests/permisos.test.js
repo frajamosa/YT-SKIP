@@ -58,3 +58,13 @@ test('todos los archivos que nombra el manifiesto existen', () => {
   ];
   for (const archivo of nombrados) assert.ok(existsSync(join(RAIZ, archivo)), archivo);
 });
+
+test('el service worker existe y solo usa archivos de la extensión', () => {
+  const { service_worker: archivo } = manifiesto.background;
+  const texto = readFileSync(join(RAIZ, archivo), 'utf8');
+  const usados = [...texto.matchAll(/import\s+(?:[^'"]*from\s+)?['"]([^'"]+)['"]/g)].map(([, ruta]) => ruta);
+  for (const ruta of usados) {
+    assert.match(ruta, /^\.\//);
+    assert.ok(existsSync(join(RAIZ, 'src', ruta)), ruta);
+  }
+});
