@@ -111,10 +111,9 @@ En esos casos el video se ve completo, sin mensajes de error. YT-SKIP solo salta
 |---|---|---|---|
 | Cargando… | Ventana de YT-SKIP | Está leyendo si quedó activa o en pausa. Dura un instante | Nada |
 | No se pudo leer el estado | Ventana de YT-SKIP | Chrome no entregó el dato guardado. El interruptor queda bloqueado | Cierra la ventana y vuelve a abrirla. Si sigue igual, reinicia Chrome |
+| Patrocinio saltado | Arriba del video, por 3 segundos | YT-SKIP saltó un patrocinio | Nada. Si querías verlo, retrocede el video |
 
 Si pulsas el interruptor y vuelve solo a como estaba, el cambio no se pudo guardar. Inténtalo otra vez.
-
-| Patrocinio saltado | Arriba del video, por 3 segundos | YT-SKIP saltó un patrocinio | Nada. Si querías verlo, retrocede el video |
 
 YouTube puede mostrar sus propios avisos pidiéndote que desactives los bloqueadores de anuncios. Esos avisos son de YouTube, no de YT-SKIP, y YT-SKIP no los quita. Si te aparecen, puedes poner YT-SKIP en pausa.
 

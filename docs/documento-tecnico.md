@@ -269,7 +269,7 @@ Además:
 
 - El evento `loadstart` del video indica que empezó a cargar otro contenido (`patrocinios.contenidoNuevo`).
 - En `pagehide` se llama a `anuncios.terminar`, para que al salir en mitad de un anuncio YouTube no recuerde el silencio puesto por la extensión.
-- Toda acción va dentro de `sinFallar`, que captura cualquier error: un fallo de la extensión no llega a la página, y se reintenta en la revisión siguiente.
+- Las revisiones van dentro de `sinFallar`, que captura cualquier error: un fallo de la extensión no llega a la página, y se reintenta en la revisión siguiente.
 
 ### 6.1 Salto de anuncios
 
@@ -459,7 +459,11 @@ Dos cosas que conviene saber al desarrollar:
 - Los selectores, en un anuncio real (5.3).
 - El orden dirección-contenido al hacer clic en otro video.
 - Un patrocinio real saltado con la extensión cargada, en un Chromium aislado y sin sesión: mostró el aviso 3 segundos, consultó solo el prefijo y no arrastró tramos al pasar a otro video. Ese Chromium quedó cargando después del salto; ocurre igual sin la extensión, así que no se atribuye a ella.
-- Transmisiones en vivo reales: quedan intactas, y un anuncio en vivo se salta.
+
+### Comprobado solo en local
+
+- Todos los escenarios de la especificación, contra la imitación del reproductor.
+- Transmisiones en vivo: QA informa que una transmisión real queda intacta y que un anuncio en vivo se salta. Su informe no precisa si ese anuncio era de YouTube, así que no se cuenta como prueba con anuncios reales.
 
 ### Sin comprobar
 

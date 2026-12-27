@@ -73,7 +73,7 @@ Según lo que se necesite:
 - **Dejar de usarla un momento**: ponerla en pausa desde su ventana. No requiere recargar nada.
 - **Apagarla del todo sin perder nada**: en `chrome://extensions`, apagar el interruptor de la tarjeta de YT-SKIP y recargar las pestañas de YouTube.
 - **Volver a la versión anterior**: dejar en la carpeta la versión anterior (con Git, `git checkout <commit o etiqueta anterior>`), y repetir los pasos 2 y 3 de «Actualizar».
-- **Quitarla**: en `chrome://extensions`, pulsar el botón de quitar en la tarjeta de YT-SKIP. Chrome borra también el estado guardado. Después se puede borrar la carpeta.
+- **Quitarla**: en `chrome://extensions`, pulsar el botón de quitar en la tarjeta de YT-SKIP. Chrome debería borrar también el estado guardado (no se probó). Después se puede borrar la carpeta.
 
 ## 7. Configuración
 
