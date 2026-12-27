@@ -108,7 +108,9 @@
   }
 
   // Cada anuncio: { duracion, boton: ms hasta que se puede usar, ignoraPulsacion,
-  // inhabilitado, idioma, demora: ms con duración desconocida }.
+  // inhabilitado, idioma, demora: ms con duración desconocida, permanece: ms que sigue en su
+  // final con la marca puesta, finales: veces que debe llegar al final, capa: muestra la capa
+  // que YouTube pone sobre los anuncios }.
   // Termina cuando el <video> llega al final o se pulsa «Omitir».
   // marcaAntes / marcaDespues: ms que la marca de anuncio llega después de la fuente del
   // primer anuncio, o se queda puesta sobre el video elegido.
@@ -137,8 +139,18 @@
       ponerBoton(anuncio, () => fin('omitido'));
       await poner(anuncio.duracion);
       anotar('duracionConocida', { duracion: anuncio.duracion });
-      v.addEventListener('ended', () => fin('final'), { once: true });
+      const capa = document.createElement('div');
+      capa.className = 'ytp-ad-player-overlay-layout';
+      if (anuncio.capa) reproductor().append(capa);
+      let faltan = anuncio.finales ?? 1;
+      const alFinal = () => {
+        faltan -= 1;
+        if (faltan === 0) setTimeout(() => fin('final'), anuncio.permanece ?? 0);
+      };
+      v.addEventListener('ended', alFinal);
       anotar('anuncioTerminado', { como: await terminado, silencio: v.muted });
+      v.removeEventListener('ended', alFinal);
+      capa.remove();
       reproductor()?.querySelector('.ytp-skip-ad-button')?.remove();
     }
     if (!reproductor()) return;

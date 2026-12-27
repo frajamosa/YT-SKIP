@@ -27,7 +27,7 @@ function escena({ muted = false, velocidad = 1, duracionVideo = 200 } = {}) {
   };
   e.reproductor = {
     classList: e.clases,
-    querySelector: () => e.video,
+    querySelector: (selector) => (selector.startsWith('video') ? e.video : e.capa ?? null),
     querySelectorAll: () => e.botones,
   };
   e.salto = crearSaltoAnuncios({ ahora: () => e.reloj });
@@ -508,4 +508,15 @@ test('equipo lento: el anuncio tarda en llegar al final y no se devuelve', () =>
   e.finAnuncio();
   e.avanzar(10);
   assert.deepEqual(e.adelantos.map(([, a]) => a), [15]);
+});
+
+test('con la capa de anuncio en pantalla no se devuelve; al irse la marca, sí', () => {
+  const e = conFinal(escena({ duracionVideo: NaN }));
+  e.capa = {};
+  e.anuncio(300);
+  e.avanzar(40);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [300]);
+  e.clases.clear();
+  e.avanzar(5);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [300, 0]);
 });

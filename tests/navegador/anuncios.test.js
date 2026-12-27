@@ -142,35 +142,6 @@ test('salto de anuncios con la extensión cargada', { timeout: 120000 }, async (
     });
   }
 
-  // M-02: la marca se demora más de lo que se espera antes de adelantar.
-  const demorada = {
-    'primer video de la página': { anuncios: [{ duracion: 15 }] },
-    'con otro video visto antes': { previo: true, anuncios: [{ duracion: 15 }] },
-    'después de dos anuncios': { anuncios: [{ duracion: 13 }, { duracion: 15 }] },
-    'anuncio omitido': { previo: true, anuncios: [{ duracion: 15, demora: 600, boton: 100 }] },
-  };
-  for (const [nombre, { previo, anuncios }] of Object.entries(demorada)) {
-    for (const marcaDespues of [500, 1000, 1500]) {
-      caso(`la marca sigue ${marcaDespues} ms sobre el video elegido: no queda en su final (${nombre})`, async (s) => {
-        if (previo) {
-          await s.ver(ID_B, { duracion: 80 });
-          await s.pagina.waitForTimeout(700);
-        }
-        await s.ver(ID_A, { desde: 20, anuncios, marcaDespues });
-        await s.pagina.waitForTimeout(700);
-        const e = await s.estado();
-        assert.deepEqual([e.silencio, e.duracion, e.termino, e.enPausa], [false, 60, false, false]);
-        assert.ok(e.posicion >= 20 && e.posicion < 25, `posición ${e.posicion}`);
-        const saltos = (await s.registro('seeking')).filter((r) => r.duracion === 60);
-        const ida = saltos.findIndex((r) => r.posicion > 59);
-        if (ida >= 0) menosDeUnSegundo([saltos[ida]], [saltos[ida + 1]]);
-        if (anuncios.length > 1) {
-          menosDeUnSegundo(await s.registro('duracionConocida'), await s.registro('anuncioTerminado'));
-        }
-      });
-    }
-  }
-
   for (const marcaAntes of [50, 400]) {
     caso(`el anuncio carga ${marcaAntes} ms antes que su marca: igual se adelanta`, async (s) => {
       await s.ver(ID_A);

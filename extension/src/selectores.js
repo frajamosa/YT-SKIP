@@ -3,7 +3,8 @@
 // Comprobado el 26-dic-2026 en www.youtube.com:
 // - Visto en vivo, con un anuncio real: REPRODUCTOR, VIDEO, las dos marcas de anuncio
 //   y .ytp-skip-ad-button, que existe oculto antes de poder usarse. El anuncio usa el
-//   mismo <video> que el video elegido.
+//   mismo <video> que el video elegido. CAPA_ANUNCIO está sobre el anuncio desde que lleva
+//   un instante en pantalla hasta que se va; no se vio con el video elegido.
 // - Visto solo en el código del reproductor: las otras dos clases del botón.
 (() => {
   const REPRODUCTOR = 'movie_player';
@@ -12,6 +13,7 @@
   // significan que el anuncio ocupa el lugar del video.
   const MARCA_ANUNCIO = 'ad-showing';
   const MARCA_INTERRUMPE = 'ad-interrupting';
+  const CAPA_ANUNCIO = '.ytp-ad-player-overlay-layout';
   const BOTON_OMITIR = '.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button';
 
   const RUTA_VIDEO = '/watch';
@@ -31,6 +33,7 @@
     hayAnuncio: (reproductor) => Boolean(reproductor?.classList.contains(MARCA_ANUNCIO)),
     anuncioInterrumpe: (reproductor) => Boolean(reproductor?.classList.contains(MARCA_ANUNCIO)
       && reproductor.classList.contains(MARCA_INTERRUMPE)),
+    capaAnuncio: (reproductor) => Boolean(reproductor?.querySelector(CAPA_ANUNCIO)),
     botonOmitir: (reproductor) => [...(reproductor?.querySelectorAll(BOTON_OMITIR) ?? [])].find(utilizable) ?? null,
   };
 })();

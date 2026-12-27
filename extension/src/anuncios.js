@@ -12,8 +12,9 @@
   const VELOCIDAD_ESTABLE = 100;
   const MARGEN_FINAL = 0.1;
   // Con la marca puesta, nada distingue siempre al video elegido de otro anuncio. Un anuncio
-  // que llega al final deja su lugar (YouTube tardó unos 600 ms); si lo adelantado sigue ahí,
-  // o la marca se va sin que cambie, era el video elegido y se devuelve a donde estaba.
+  // que llega al final deja su lugar (YouTube tardó entre 0,5 y 1 s); si lo adelantado sigue
+  // ahí sin la capa de anuncio, o la marca se va sin que cambie, era el video elegido y se
+  // devuelve a donde estaba.
   const ESPERA_RELEVO = 750;
   // Con el equipo exigido, el adelanto mismo demora: se cuenta además desde que llegó al final.
   const ESPERA_EN_FINAL = 500;
@@ -124,7 +125,7 @@
     const tardaElRelevo = () => !adelanto.reintento && adelanto.enFinalDesde !== null
       && ahora() - adelanto.enFinalDesde >= ESPERA_EN_FINAL && ahora() - adelanto.en >= ESPERA_RELEVO;
 
-    function deshacerSiEraElElegido(video, conMarca) {
+    function deshacerSiEraElElegido(reproductor, video, conMarca) {
       if (!adelanto || !video) return;
       if (!mismoContenido(video)) {
         adelanto = null;
@@ -135,7 +136,7 @@
       else adelanto.sinMarcaDesde ??= ahora();
       if (enElFinal(video) && !video.seeking) adelanto.enFinalDesde ??= ahora();
       else adelanto.enFinalDesde = null;
-      if (!(conMarca ? tardaElRelevo() : ahora() - adelanto.sinMarcaDesde >= ESPERA_SIN_MARCA)) return;
+      if (!(conMarca ? tardaElRelevo() && !selectores.capaAnuncio(reproductor) : ahora() - adelanto.sinMarcaDesde >= ESPERA_SIN_MARCA)) return;
       adelanto.deshecho = true;
       if (!enElFinal(video)) return;
       video.currentTime = adelanto.posicion;
@@ -157,7 +158,7 @@
     function revisar(reproductor, id = null) {
       const video = selectores.video(reproductor);
       const conMarca = selectores.anuncioInterrumpe(reproductor);
-      deshacerSiEraElElegido(video, conMarca);
+      deshacerSiEraElElegido(reproductor, video, conMarca);
       if (!conMarca) {
         terminar(video);
         if (video && !selectores.hayAnuncio(reproductor)) anotar(video, id);
