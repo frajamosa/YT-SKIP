@@ -1,6 +1,6 @@
 # YT-SKIP — Manual de uso
 
-Versión 0.1.0.
+Versión 0.1.1.
 
 > YT-SKIP se probó completa en un YouTube de imitación, y la persona que la usa la probó en su Chrome y funciona bien. Las imágenes de este manual se tomaron en un Chrome de pruebas: en el tuyo, algunos textos de Chrome pueden ser distintos.
 
@@ -77,15 +77,15 @@ Cuando YouTube muestra un anuncio de video, YT-SKIP hace esto por ti:
 2. Si aparece el botón para omitir el anuncio, lo pulsa.
 3. Si el anuncio sigue, lo adelanta hasta el final.
 
-El anuncio se corta en uno o dos segundos. Puede que alcances a verlo un instante.
+Casi siempre el anuncio se corta en uno o dos segundos. Puede que alcances a verlo un instante.
 
 Después del anuncio, YouTube suele mostrar una tarjeta del anunciante que dura unos 7 segundos; si hubo dos anuncios, son dos tarjetas. YT-SKIP no puede cerrarla. Puedes esperar a que pase o pulsar tú el botón **Saltar** de la tarjeta, que la cierra al instante. A veces, además, tu video tarda unos segundos en partir. Igual esperas menos que viendo los anuncios completos.
 
 Cuando vuelve tu video, el sonido y la velocidad quedan como los tenías. Si tenías el video en silencio, sigue en silencio. YT-SKIP no cambia el volumen.
 
-Justo después de un anuncio, tu video puede saltar un instante a su final y volver solo a donde estaba. Es YT-SKIP corrigiendo un salto equivocado; no tienes que hacer nada.
+Si YouTube tarda en dar por terminado un anuncio, YT-SKIP espera y no toca tu video. En casos raros tu video puede saltar un instante a su final y volver solo a donde estaba: es YT-SKIP corrigiendo un salto equivocado, y no tienes que hacer nada.
 
-A veces YT-SKIP no está segura de si lo que se ve es un anuncio o tu video. En ese caso deja el anuncio en silencio y no lo adelanta, para no saltarse tu video por error. Si pasa, espera a que termine o pulsa tú el botón de omitir.
+A veces YT-SKIP no está segura de si lo que se ve es un anuncio o tu video. En ese caso lo deja en silencio y espera unos 2 segundos antes de adelantarlo, para no saltarse tu video por error. Unas pocas veces no lo adelanta: si pasa, espera a que termine o pulsa tú el botón de omitir.
 
 ## Qué pasa con los patrocinios
 

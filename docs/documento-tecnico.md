@@ -1,6 +1,6 @@
 # YT-SKIP — Documento técnico
 
-> **Estado: versión 0.1.0, validada en local.** QA validó el commit `43e099e`, que reúne las entregas E-01, E-02, E-03 y las correcciones M-01 y M-02: 34 de 34 escenarios de la especificación, contra una imitación local del reproductor. Además, la persona que la usa la probó en su Chrome y funciona bien; no se registró qué casos cubrió. **Casi todo lo que sigue se comprobó contra la imitación, no contra YouTube.** La sección 11 separa lo comprobado de lo que no.
+> **Estado: versión 0.1.1, validada en local y, en parte, en YouTube real.** QA validó el commit `359544e`, que reúne las entregas E-01, E-02, E-03 y las correcciones M-01, M-02 y M-03: 36 de 36 escenarios de la especificación, contra una imitación local del reproductor. Con esta versión, en un Chromium aislado y sin cuenta, QA comprobó además en YouTube real que los anuncios previos se cortan y que el video elegido no se mueve cuando la marca de anuncio se demora. La persona que la usa probó la versión anterior (0.1.0) en su Chrome y funciona bien; no se registró qué casos cubrió. **Casi todo lo demás se comprobó contra la imitación, no contra YouTube.** La sección 11 separa lo comprobado de lo que no, y con qué versión.
 
 | Entrega | Contenido | Estado |
 |---|---|---|
@@ -9,6 +9,7 @@
 | E-03 | Salto de patrocinios | Validada por QA |
 | M-01 | Protección del video elegido en las transiciones de anuncios | Validada por QA |
 | M-02 | Devolver el video elegido si se adelantó por error | Validada por QA |
+| M-03 | No adelantar sin una señal de que es un anuncio | Validada por QA |
 
 ## 1. Propósito y alcance
 
@@ -243,7 +244,7 @@ Cualquier otro mensaje se ignora. El identificador completo del video viaja solo
 | Campo | Valor |
 |---|---|
 | `manifest_version` | `3` |
-| `name` / `version` | `YT-SKIP` / `0.1.0` |
+| `name` / `version` | `YT-SKIP` / `0.1.1` |
 | `minimum_chrome_version` | `120` |
 | `permissions` | `["storage"]` |
 | `host_permissions` | `https://www.youtube.com/*` y `https://sponsor.ajay.app/*` |
@@ -305,11 +306,11 @@ flowchart TD
 |---|---|---|
 | La duración es conocida (finita y mayor que 0) | — | Sin duración no hay dónde ir. El anuncio queda en silencio hasta que se conozca |
 | La duración difiere en 1 s o más de la del video elegido | `mismaDuracion` | Si es la misma, lo que se ve es todavía el video elegido con la marca puesta |
-| La duración lleva 400 ms sin cambiar | `DURACION_ESTABLE` | La marca y el contenido del `<video>` no cambian en el mismo instante |
+| La duración lleva sin cambiar 400 ms si hay una señal de anuncio, o 2000 ms si no la hay | `DURACION_ESTABLE`, `DURACION_SIN_SENAL` | La marca y el contenido del `<video>` no cambian en el mismo instante. Sin señal puede ser el video elegido con la marca todavía puesta (M-03, más abajo) |
 | Pasaron 300 ms desde que se pulsó «Omitir» | `ESPERA_PULSACION` | Darle tiempo a la pulsación. Si YouTube la ignora, se adelanta igual |
 | La posición está a más de 0,1 s del final | `MARGEN_FINAL` | No repetir el salto |
 
-**Varios anuncios seguidos:** cuando la duración cambia, se toma como un anuncio nuevo; el plazo de 400 ms empieza otra vez y el botón se puede volver a pulsar.
+**Varios anuncios seguidos:** cuando la duración cambia, se toma como un anuncio nuevo; la espera de la tercera condición empieza otra vez y el botón se puede volver a pulsar.
 
 **Al terminar** (se quita alguna de las dos marcas) se reponen el silencio y la velocidad recordados, aunque la persona los haya cambiado durante el anuncio. Si YouTube reemplazó el elemento `<video>` al terminar, se reponen también en el nuevo, porque hereda el silencio puesto por la extensión.
 
@@ -317,16 +318,44 @@ flowchart TD
 
 #### Protección del video elegido (M-01)
 
-El riesgo más grave es adelantar hasta el final el video que la persona eligió. Puede pasar porque el anuncio y el video usan el mismo elemento `<video>`, y la marca de anuncio no se quita en el mismo instante en que cambia el contenido. Hay dos defensas que evitan el adelanto, y una tercera que lo deshace (M-02, más abajo):
+El riesgo más grave es adelantar hasta el final el video que la persona eligió. Puede pasar porque el anuncio y el video usan el mismo elemento `<video>`, y la marca de anuncio no se quita en el mismo instante en que cambia el contenido. Hay tres defensas que evitan el adelanto (la tercera es M-03, más abajo) y un respaldo que lo deshace (M-02):
 
 1. **Por duración.** Lo que la extensión vio sin ninguna marca durante 500 ms (`CONFIRMAR_ELEGIDO`) queda confirmado como video elegido. Nada que dure lo mismo se adelanta.
-2. **Por espera.** Lo que aparece con la marca puesta debe mantener su duración 400 ms antes de adelantarse. Cubre el caso en que el video elegido todavía no se había visto, como en un anuncio previo: si la marca se quita antes de esos 400 ms, no pasa nada.
+2. **Por espera.** Lo que aparece con la marca puesta debe mantener su duración 400 ms antes de adelantarse (2000 ms desde M-03, si no hay señal de anuncio). Cubre el caso en que el video elegido todavía no se había visto, como en un anuncio previo: si la marca se quita antes de esos 400 ms, no pasa nada.
 
 Además, la extensión reconoce un caso en que el anuncio carga **antes** que su marca: si aparece un contenido nuevo, aún no confirmado, en la misma página del video que ya se estaba viendo, es el anuncio de un corte intermedio (`llegoElAnuncio`), y se compara contra la duración del video anterior, no contra la suya.
 
-#### Devolver el video elegido (M-02)
+#### Adelantar solo con una señal de anuncio (M-03)
 
-Las dos defensas anteriores cubren una marca que sigue puesta hasta unos 300 ms sobre el video elegido. Con más demora, el video elegido cumple las cinco condiciones y se adelanta: con la marca puesta, nada lo distingue siempre de otro anuncio. QA lo provocó solo con carga en el equipo, con 539 ms. M-02 no intenta adivinar antes: **deshace el adelanto si resulta que era el video elegido.**
+Las dos defensas anteriores cubren una marca que sigue puesta hasta unos 300 ms sobre el video elegido. Con más demora, el video elegido cumplía las cinco condiciones y se adelantaba. M-02 lo devolvía, pero en YouTube real eso no alcanzó: el video tardaba más de 1 s en volver, o YouTube pasaba antes a otro video (sección 11). Por eso M-03 cambia el orden: **sin una señal de que lo que se ve es un anuncio, no se adelanta de inmediato.**
+
+**Qué cuenta como señal** (`haySenal`):
+
+| Señal | Detalle |
+|---|---|
+| La capa de anuncio apareció sobre ese contenido | El contenido se vio primero sin la capa, y después con ella |
+| La capa está a la vista y no viene del contenido anterior | Incluye el primer contenido que ve la extensión: al abrir la página, el anuncio y su capa suelen estar antes que ella |
+| El video elegido de esa página ya se conocía | Su duración se vio sin marca y la dirección de la página sigue indicando ese video. Entonces lo que dura distinto es un anuncio |
+
+Una capa que ya estaba a la vista sobre el contenido anterior no cuenta: puede ser la del anuncio que se acaba de ir (`mirarCapa`).
+
+**Qué pasa en cada caso:**
+
+| | Con señal | Sin señal |
+|---|---|---|
+| Silencio y pulsación de «Omitir» | De inmediato | De inmediato |
+| Adelanto | Cuando la duración lleva 400 ms sin cambiar | Solo cuando la duración lleva 2000 ms sin cambiar con la marca puesta |
+| Plazo que exige el criterio | 1 s desde que se conoce la duración | 2,5 s |
+
+Los 2000 ms salen de la demora que se quiere cubrir: la marca puede seguir hasta 1500 ms sobre el video elegido. Si se va antes, la espera no se cumple y **el video elegido no se mueve**. Si la marca dura más y no hay ninguna señal, se toma por un anuncio y se adelanta; si resulta ser el video elegido, lo devuelve M-02.
+
+El costo: un anuncio verdadero que no da ninguna señal queda en silencio unos 2 s antes de cortarse, en vez de menos de 1 s. La especificación cedió ese plazo, de 1 a 2,5 s, solo para esos anuncios. Antes de aceptarlo se midió cuántos anuncios reales muestran su capa: 41 de 44, y los otros 3 se cortaron antes de que alcanzara a salir (sección 11).
+
+Con dos anuncios seguidos, si la capa del primero queda puesta sobre el segundo, este no tiene señal propia y tarda unos 2 s (QA midió 2,1 s en local).
+
+#### Devolver el video elegido (M-02), como respaldo
+
+Desde M-03 esta parte es un respaldo: actúa solo si el video elegido se adelantó igual, por ejemplo porque la marca siguió puesta más de lo previsto. **Deshace el adelanto si resulta que era el video elegido.**
 
 La idea: un anuncio que llega a su final deja su lugar a otro contenido (en lo observado en YouTube real, entre 0,5 y 1 s después). Si lo adelantado sigue ahí, en su final, y nada indica que era un anuncio, era el video elegido.
 
@@ -335,7 +364,7 @@ La idea: un anuncio que llega a su final deja su lugar a otro contenido (en lo o
 **En cada revisión**, antes de cualquier otra cosa (`deshacerSiEraElElegido`):
 
 1. Si el `<video>` ya muestra otro contenido (cambió el elemento, la fuente o la duración), el adelanto se olvida: era un anuncio y ya se fue.
-2. Si no, se devuelve a la posición recordada cuando se cumplen las dos esperas: lleva 500 ms en su final (`ESPERA_EN_FINAL`) y pasaron 750 ms desde el adelanto (`ESPERA_RELEVO`). La primera existe porque en un equipo exigido el adelanto mismo demora. Si el video no estaba en pausa y el navegador lo pausó al llegar al final, se reanuda.
+2. Si no, se devuelve a la posición recordada cuando se cumplen las dos esperas: lleva 500 ms en su final (`ESPERA_EN_FINAL`) y pasaron 750 ms desde el adelanto (`ESPERA_RELEVO`). La primera existe porque en un equipo exigido el adelanto mismo demora: con señal de anuncio, el tiempo en el final se cuenta desde que el salto termina (`seeking` en falso). Pero en YouTube real, al llevar el video elegido a su final, el salto puede no terminar nunca. Por eso, si el adelanto se hizo sin señal, no se espera a que termine; y con señal se espera como máximo 2,5 s (`RESPALDO`) (`llego`). Si el video no estaba en pausa y el navegador lo pausó al llegar al final, se reanuda.
 3. Si la persona movió la posición durante la espera, el video ya no está en su final y no se devuelve: se respeta lo que hizo.
 
 **No se devuelve mientras algo indique que es un anuncio:**
@@ -345,15 +374,17 @@ La idea: un anuncio que llega a su final deja su lugar a otro contenido (en lo o
 | Con la marca puesta | La capa de anuncio está a la vista, o ya se devolvió una vez y se volvió a adelantar |
 | Sin la marca | La capa de anuncio apareció sobre ese contenido; o el video elegido de esa página ya se conocía antes del anuncio, y la marca se fue hace menos de 2,5 s (`RESPALDO`) |
 
-- **La capa solo cuenta si apareció sobre ese contenido.** Una capa que ya estaba cuando el contenido llegó puede ser la del anuncio anterior y no dice nada (`mirarCapa`).
+- **Aquí la capa solo cuenta si apareció sobre ese contenido.** Una capa que ya estaba cuando el contenido llegó puede ser la del anuncio anterior y no asegura nada (`mirarCapa`). Para devolver se exige más que para adelantar: la capa que ya estaba al llegar la extensión sirve como señal para adelantar, pero no impide devolver.
 - **«Ya se conocía el video elegido»** significa que su duración se había visto sin marca y que la dirección de la página sigue indicando ese video. Entonces lo que dura distinto es un anuncio. El plazo de 2,5 s es un respaldo: si el contenido cambió antes que la dirección, ese dato es falso, y pasado el plazo el video se devuelve igual.
 
 **Si lo devuelto era un anuncio lento:**
 
-- Con la marca todavía puesta 2 s después del adelanto (`REINTENTO`), se adelanta otra vez, y con la marca puesta ya no se vuelve a devolver.
+- Con la marca todavía puesta 1250 ms después de devolverlo (`REINTENTO`), se adelanta otra vez, y con la marca puesta ya no se vuelve a devolver.
 - Si la marca se va y las señales dicen que era un anuncio, vuelve a su final, para que no se oiga.
 
-**Cómo se mide el segundo que exige el criterio:** desde que el video elegido llega a su final hasta que vuelve a su posición. En las pruebas de QA, con la marca puesta entre 450 y 1500 ms, volvió siempre; la peor vuelta fue de 815 ms.
+**Qué midió QA.** En local, con la marca puesta entre 450 y 1500 ms, el video elegido no se movió en ninguna prueba. Con una marca de 2,5 y 3,5 s y un salto que no termina nunca, volvió en 0,81 s como máximo, medido desde que parte el salto al final hasta que parte el de vuelta. En YouTube real, ver sección 11.
+
+**Cómo se cuentan los plazos.** Sin contar las pausas de la propia página: YouTube se detiene a ratos, y en esos lapsos no corre ningún código, tampoco el de la extensión. QA midió pausas de 0,9 a 1,6 s. Por eso un anuncio cortado en 0,77 s de tiempo útil puede verse cortado a los 2 s.
 
 Límites de esta protección: ver sección 11.
 
@@ -380,7 +411,7 @@ Si no, toma los tramos, descarta los que traen una duración mayor que 0 que dif
 
 Un solo control gobierna anuncios y patrocinios.
 
-- **Al pausar:** se desconecta el observador y se llama a `anuncios.terminar`, que repone silencio y velocidad si había un anuncio en curso y descarta el último adelanto sin devolverlo. Por eso, si la persona pausa la extensión justo en la espera que sigue a un adelanto equivocado (menos de 1 s), el video queda en su final; QA lo anotó como observación, y ya ocurría antes de M-02. Desde ahí la extensión no pulsa, no silencia, no adelanta, no consulta SponsorBlock y no salta tramos. Lo único que sigue haciendo es registrar qué video indica la página, para no confundirse al reactivar.
+- **Al pausar:** se desconecta el observador y se llama a `anuncios.terminar`, que repone silencio y velocidad si había un anuncio en curso y descarta el último adelanto sin devolverlo. Por eso, si la persona pausa la extensión justo en la espera que sigue a un adelanto equivocado (menos de 1 s), el video queda en su final; QA lo anotó como observación, y ya ocurría antes de M-02. Desde M-03 es más difícil que ocurra, porque el video elegido rara vez llega a adelantarse. Desde ahí la extensión no pulsa, no silencia, no adelanta, no consulta SponsorBlock y no salta tramos. Lo único que sigue haciendo es registrar qué video indica la página, para no confundirse al reactivar.
 - **Al reactivar:** se revisa de inmediato, sin recargar. Si hay un anuncio en curso, se salta. Si hay un video abierto cuyos tramos no se pidieron, se piden.
 - **Al cargar la página:** se lee el estado guardado. Si antes llega un cambio por `onChanged`, vale ese.
 
@@ -402,13 +433,14 @@ Sin servidores. La única configuración de la extensión es el estado activo o 
 | `REVISION_NORMAL` / `REVISION_ANUNCIO` | 500 ms / 50 ms | `contenido.js` |
 | `ESPERA_PULSACION` | 300 ms | `anuncios.js` |
 | `DURACION_ESTABLE` | 400 ms | `anuncios.js` |
+| `DURACION_SIN_SENAL` | 2000 ms | `anuncios.js` |
 | `CONFIRMAR_ELEGIDO` | 500 ms | `anuncios.js` |
 | `VELOCIDAD_ESTABLE` | 100 ms | `anuncios.js` |
 | `MARGEN_FINAL` | 0,1 s | `anuncios.js` |
 | `ESPERA_RELEVO` | 750 ms | `anuncios.js` |
 | `ESPERA_EN_FINAL` | 500 ms | `anuncios.js` |
 | `RESPALDO` | 2500 ms | `anuncios.js` |
-| `REINTENTO` | 2000 ms | `anuncios.js` |
+| `REINTENTO` | 1250 ms | `anuncios.js` |
 | `MARGEN_DURACION` | 2 s | `patrocinios.js` |
 | `VIDEO_ESTABLE` | 200 ms | `patrocinios.js` |
 | `LARGO_PREFIJO` | 5 | `sponsorblock.js` |
@@ -431,8 +463,8 @@ Requiere Node.js 21 o superior: `npm test` pasa patrones de archivos a `node --t
 | Comando | Qué hace |
 |---|---|
 | `npm ci` | Instala la dependencia de desarrollo |
-| `npm test` | Pruebas sin navegador: `tests/*.test.js`. 77 pruebas |
-| `npm run test:navegador` | Pruebas en un Chromium real: `tests/navegador/*.test.js`. 66 pruebas, según `dev` y QA |
+| `npm test` | Pruebas sin navegador: `tests/*.test.js`. 84 pruebas |
+| `npm run test:navegador` | Pruebas en un Chromium real: `tests/navegador/*.test.js`. 84 pruebas, según `dev` y QA |
 | `npx playwright-core install chromium` | Descarga Chromium, si las pruebas de navegador avisan que no hay ninguno |
 
 **Pruebas sin navegador.** Ejercitan la lógica con un video, un reloj y un almacén falsos: estado, permisos del manifiesto, reglas de anuncios, reglas de patrocinios y lectura de respuestas de SponsorBlock.
@@ -440,12 +472,17 @@ Requiere Node.js 21 o superior: `npm test` pasa patrones de archivos a `node --t
 **Pruebas de navegador.** Crean un perfil temporal, cargan `extension/` en un Chromium aislado y borran el perfil al terminar. Buscan el Chromium de Playwright o cualquier otra versión que Playwright ya tenga instalada.
 
 - `tests/navegador/youtube.js` intercepta toda la red del navegador. Las direcciones de `https://www.youtube.com` se responden con la imitación local (`tests/paginas/`), de modo que el script de contenido se inyecta sin ampliar el manifiesto. Todo lo demás se corta y se anota, salvo `https://sponsor.ajay.app`, que cada prueba responde con datos simulados. **Las pruebas no salen a internet.**
-- `tests/paginas/simulador.js` imita los estados del reproductor que se observaron en YouTube real: un solo `<video>` para anuncio y video elegido, las dos clases mientras hay anuncio, el botón que existe oculto antes de poder usarse, la duración desconocida entre un anuncio y otro y la capa de anuncio, que puede aparecer con demora. El medio es un audio en silencio generado en el momento; no se usa material ajeno.
+- `tests/paginas/simulador.js` imita los estados del reproductor que se observaron en YouTube real: un solo `<video>` para anuncio y video elegido, las dos clases mientras hay anuncio, el botón que existe oculto antes de poder usarse, la duración desconocida entre un anuncio y otro, la capa de anuncio (a los 150 ms si la prueba no dice otra cosa, o sin capa), un video que carga por partes y cuyo salto al final no termina nunca, y la tarjeta final del anunciante. El medio es un audio en silencio generado en el momento; no se usa material ajeno.
 - La ventana de control se prueba abierta como página (`chrome-extension://<id>/popup/popup.html`).
 - Las pruebas de M-02 están en `demoras.test.js` y `relevos.test.js`, sobre la base común `demoras.js`; cada caso corre en su propia pestaña, de a cuatro. Se separaron de `anuncios.test.js` porque juntas llegaban al tope de 120 s por archivo.
+- Las pruebas de M-03 están en `senal.test.js`, sobre la misma base: 17 casos. Con el código anterior a M-03 fallan 14 de ellos, según `dev`.
+- En M-03 cambiaron pruebas que ya existían, con autorización y revisadas por QA línea por línea. Las que exigían «el video elegido salta y vuelve en 1 s» ahora exigen «no se mueve», que es más estricto, y se sumaron versiones con una marca de más de 2 s que conservan la comprobación de la devolución. Los casos sin capa lo dicen explícitamente, porque la imitación ahora la muestra si no se indica otra cosa. No se borró ninguna.
 - Con el equipo muy exigido, algunos anuncios pasan de 1 s. QA lo midió igual con el código anterior a M-02: es la carga, no el cambio.
 
-Hay una prueba intermitente conocida: «salta el tramo, avisa y al retroceder se ve completo» (`tests/navegador/patrocinios.test.js`) falló 2 veces en 12 corridas, las dos con otras pruebas corriendo a la vez, y ninguna en 4 corridas sin nada en paralelo. La causa no se conoce. Si reaparece, hay que guardar la salida completa; la prueba no se modificó.
+Hay dos pruebas intermitentes conocidas. Ninguna se modificó; si reaparecen, hay que guardar la salida completa.
+
+- «salta el tramo, avisa y al retroceder se ve completo» (`tests/navegador/patrocinios.test.js`) falló 2 veces en 12 corridas, las dos con otras pruebas corriendo a la vez, y ninguna en 4 corridas sin nada en paralelo. La causa no se conoce.
+- «anuncio que no deja su lugar enseguida» con `permanece: 600` y sin capa (`tests/navegador/relevos.test.js`) falla a veces al correr la suite completa: su tope es 1600 ms y tardó entre 1,7 y 2,7 s. `dev` la vio fallar 2 veces en 5 con el código anterior a M-03 y 7 en 13 con M-03. QA la corrió a solas 10 veces con cada versión, con el procesador sobre el 80 %, y no falló; tampoco en sus 4 corridas de la suite completa. Causa probable: la carga del equipo. No se descarta que M-03 la haga más frecuente con carga.
 
 ### 9.2 Cargar y actualizar en Chrome
 
@@ -471,6 +508,10 @@ Dos cosas que conviene saber al desarrollar:
 | No cambiar la velocidad durante el anuncio; solo reponerla | Adelantar con la posición basta | Acelerar el anuncio |
 | Una sola espera de 400 ms antes de adelantar | Protege el video elegido cuando la marca sigue puesta hasta 300 ms. Se sugirió unos 500 ms; se eligieron 400 para dejar margen dentro del máximo de 1 s, porque el peor salto medido era de 733 ms | Una espera más corta, de 200 ms, para lo primero que reemplaza a un video ya conocido: suponía que eso siempre es un anuncio, y QA mostró que puede ser el video elegido |
 | Si el video elegido se adelantó por error, devolverlo a donde estaba | Con la marca puesta más de unos 300 ms no hay señal que lo distinga siempre de un anuncio; en cambio, después del adelanto sí: un anuncio deja su lugar y el video elegido se queda | Reconocer el video elegido por la duración que trae la página: era correcta en una carga completa, pero no se sabe si se actualiza al navegar sin recargar |
+| Adelantar de inmediato solo con una señal de anuncio; sin señal, esperar 2 s (M-03) | En YouTube real, devolver el video no alcanzó: el salto a su final puede no terminar nunca, el video volvía tarde o YouTube pasaba a otro. Es mejor no moverlo. La capa llega a tiempo en casi todos los anuncios reales medidos (41 de 44) | Quitar solo la condición de que el salto termine: en la prueba de QA el video volvió siempre, pero 6 de 10 veces tardó más de 1 s |
+| Aceptar hasta 2,5 s para un anuncio sin señal | Un anuncio en silencio un segundo y medio más es un error menor; adelantar el video elegido es el peor posible. Es el único plazo de la especificación que se cedió | Mantener 1 s para todos los anuncios |
+| Contar el reintento desde la devolución, no desde el adelanto | La devolución ya no ocurre a un tiempo fijo del adelanto | — |
+| No buscar otra salida para la tarjeta final del anunciante | YouTube no reacciona a la pulsación hecha por código, y en la tarjeta no hay nada que adelantar. Otra vía pediría permisos nuevos | Pedir más permisos para simular un clic de la persona |
 | Con la capa de anuncio a la vista, no devolver | La capa es la única señal vista solo sobre anuncios; evita que un anuncio ya saltado vuelva a oírse | Devolver siempre que la marca se vaya sin cambio de contenido: QA mostró que el anuncio volvía a empezar, con sonido |
 | No adelantar nunca algo que dure lo mismo que el video elegido | Es la señal más segura de que todavía se ve ese video | — |
 | Ante la duda, no adelantar; y si la duda aparece después, devolver | Dejar correr un anuncio en silencio, o que se oiga un instante, es un error menor; saltarse el video elegido es el peor posible | — |
@@ -490,16 +531,19 @@ Dos cosas que conviene saber al desarrollar:
 ### Límites aceptados
 
 - **Anuncio previo que carga antes que su marca.** En un video recién abierto, si el contenido del anuncio aparece antes que la marca de anuncio, no se distingue del video elegido: queda en silencio y se pulsa «Omitir» si aparece, pero no se adelanta. En un corte intermedio sí se adelanta. Es deliberado: proteger el video elegido pesa más.
-- **Marca de anuncio que tarda en quitarse.** Hasta unos 300 ms el video elegido no se adelanta. Con más demora (probado hasta 1500 ms) puede adelantarse, y vuelve a donde estaba en menos de 1 segundo: se ve como un salto breve al final y de vuelta. Quedan tres casos aceptados en que eso no se cumple, medidos por QA en la imitación. **Ninguno se ha visto en YouTube real, con una muestra chica (2 anuncios previos y 2 cambios de video); si alguno aparece ahí, deja de ser aceptable y hay que corregirlo.**
+- **Anuncio sin señal.** Un anuncio que no muestra su capa, en una página cuyo video elegido aún no se conoce, queda en silencio de inmediato pero no se adelanta hasta unos 2 s después (2,5 s como máximo). En local QA midió de 2,0 a 2,1 s. En YouTube real no apareció ninguno con seguridad, así que ese plazo solo está probado en local.
+- **Marca de anuncio que tarda en quitarse.** Con la marca puesta hasta 1500 ms, el video elegido no se mueve. Con más demora puede adelantarse a su final, y vuelve a donde estaba en menos de 1 segundo: se ve como un salto breve al final y de vuelta. Quedan tres casos aceptados en que eso no se cumple, medidos por QA en la imitación. **Ninguno se ha visto en YouTube real (ver «Comprobado en YouTube real»); si alguno aparece ahí, deja de ser aceptable y hay que corregirlo.**
 
   | Caso | Qué pasa | Qué midió QA |
   |---|---|---|
-  | (a) Anuncio previo sin capa, con el video elegido aún desconocido, que sigue cargado más de unos 450 ms después de irse la marca | No se distingue del video elegido: se devuelve y vuelve a correr, con sonido, hasta que carga el video | Con 300 ms, nada. Con 800 ms suena unos 320 ms; con 1700 ms, unos 1200 ms. Después el video elegido queda bien |
-  | (b) El contenido cambia antes que la dirección de la página | El video elegido se devuelve por el respaldo de 2,5 s, no en 1 s | Vuelve entre 0,8 y 3,1 s |
+  | (a) Anuncio previo sin capa, con el video elegido aún desconocido, que sigue cargado más de unos 450 ms después de irse la marca | No se distingue del video elegido: vuelve a correr, con sonido, hasta que carga el video | Con 300 ms, nada. Con 800 ms suena unos 320 ms; con 1700 ms, unos 1200 ms. Después el video elegido queda bien |
+  | (b) El contenido cambia antes que la dirección de la página | El dato «ya se conocía el video elegido» es falso y cuenta como señal: el video elegido se adelanta, y se devuelve por el respaldo de 2,5 s, no en 1 s | Vuelve entre 0,8 y 3,1 s |
   | (c) La capa de anuncio aparece sobre el video elegido | Se trata como anuncio. **Es el único caso que no se recupera solo** | El video queda en su final y no vuelve en 8 de 9 combinaciones. Si la capa ya estaba puesta de antes, vuelve en unos 1060 ms |
 
   Si (c) aparece en YouTube real, la corrección prevista es aplicarle a la capa el mismo respaldo de 2,5 s de (b).
-- **Pausar justo después de un adelanto equivocado.** Si la persona pausa la extensión en esa espera de menos de 1 segundo, el video queda en su final (6.3).
+- **Pausar justo después de un adelanto equivocado.** Si la persona pausa la extensión en esa espera de menos de 1 segundo, el video queda en su final (6.3). Desde M-03 es más difícil que ocurra.
+- **Anuncio que carga mucho antes que su marca.** Si el anuncio carga más de unos 500 ms antes de que aparezca su marca, queda en silencio pero no se adelanta. QA lo midió con 509 ms, igual en la versión anterior; el criterio exige hasta 400 ms.
+- **Plazos y pausas de la página.** Los plazos se cuentan sin las pausas de la propia página de YouTube (6.1). Con ellas, un anuncio puede tardar unos 2 s en cortarse.
 - **Anuncio casi tan largo como el video.** Un anuncio cuya duración difiere en menos de 1 segundo de la del video queda en silencio y no se adelanta.
 - **Avance automático al video siguiente.** El salto de patrocinios supone que la dirección de la página cambia antes que el contenido. Se comprobó al hacer clic en otro video, no cuando YouTube avanza solo; si ahí el orden fuera el inverso, los patrocinios de ese video no se saltarían.
 - **YouTube cambia su HTML.** La extensión deja de saltar anuncios, sin romper la página, hasta que se corrija `selectores.js`.
@@ -509,31 +553,61 @@ Dos cosas que conviene saber al desarrollar:
 
 ### Comprobado en YouTube real
 
-- La persona que la usa la probó en su Chrome y funciona bien. No detalló qué casos vio: no cuenta como comprobación de ninguno de los puntos de «Sin comprobar».
+Cada punto dice con qué versión y dónde se vio. La versión 0.1.0 es la anterior a M-03.
+
+**Con la versión 0.1.1, en un Chromium aislado y sin cuenta (QA):**
+
+- **Anuncios previos verdaderos:** 14 anuncios en 6 videos, los 14 cortados. Tardaron de 0,39 a 0,77 s sin contar las pausas de la página, y hasta 2,07 s contándolas; el plazo es 1 s. Después del corte, en los 6 videos el video siguió y con sonido. Los anuncios no aparecen a pedido: fueron 156 cargas de 126 videos, y 148 no trajeron ninguno.
+- **Marca de anuncio demorada sobre el video elegido.** La marca fue simulada: QA puso las dos clases de anuncio sobre el video elegido al cargar, porque en los anuncios reales que vio la marca siempre se fue a tiempo.
+
+  | Versión y duración de la marca | Casos | Se adelantó | Pasó a otro video |
+  |---|---|---|---|
+  | 0.1.1, hasta 1500 ms | 16 válidos, en 5 videos | 0 | 0 |
+  | 0.1.1, más de 1500 ms | 9 | 2; volvieron en 746 y 786 ms | 0 |
+  | 0.1.0, hasta 1500 ms | 8 válidos, en 5 videos | 5; los que volvieron tardaron de 1,5 a 6,1 s | 1 |
+
+  Un caso es válido si no hubo anuncio real, la extensión alcanzó a silenciar y la marca duró al menos 450 ms descontando las pausas de la página. Contando todos los casos de 0.1.1 con marca de hasta 1500 ms, son 27 y ninguno se movió.
+- **Por qué fallaba la devolución en 0.1.0:** al llevar el video elegido a su final, YouTube no entrega esos datos y `seeking` queda en verdadero; el evento `seeked` no llegó en ninguno de 29 casos. La devolución esperaba a que el salto terminara.
+- **La capa como señal.** QA la registró en 13 de sus 14 anuncios; en el otro, el corte llegó antes de 2 s, así que lo probable es que la extensión la viera y el registro no. No se vio sobre el video elegido en 156 cargas. Sumando las mediciones de `dev` y de QA, 41 de 44 anuncios mostraron su capa; los otros 3 se cortaron antes de que saliera. Alcance: esos 44 anuncios salen de solo 5 videos.
+
+**Con la versión 0.1.0, en un Chrome normal con cuenta (QA), solo observando el reproductor.** M-03 no cambia el código de patrocinios ni el que repone sonido y velocidad, pero nada de esto se repitió con 0.1.1:
+
+- **Anuncios previos:** 12 anuncios de 10 a 60 s, en 7 cargas de 6 videos, cortados en 0,4 a 2,7 s desde que se conoce su duración. 5 de 10 pasaron de 1 s; donde se midió, coincide con pausas de la página.
+- **Anuncio intermedio:** un corte con 2 anuncios (15 y 54 s). El video volvió a la posición en que estaba.
+- **Sonido y velocidad:** el sonido se repuso siempre, y la velocidad 1,5 se repuso tras el corte. El volumen de la persona no cambió.
+- **Patrocinio real:** dos tramos saltados en un video, con el aviso «Patrocinio saltado» a la vista. Al retroceder con el teclado, el patrocinio se vio completo, sin saltos.
+- **Cambio de video sin recargar:** los anuncios se siguen saltando. En unas 45 navegaciones, la dirección de la página cambió siempre antes que el contenido: el orden contrario al del límite (b).
+- **Avance automático:** al terminar un video, YouTube pasó al siguiente, que partió desde el comienzo y con la velocidad elegida. No se registró si se saltaron sus patrocinios.
+- **Límites (a), (b) y (c):** no se vio ninguno. La capa solo apareció sobre anuncios.
+- **Tarjeta final del anunciante:** salió en 7 de 8 cortes (ver «Límites aceptados»).
+- **Avisos contra bloqueadores:** no apareció ninguno.
+
+**Otros:**
+
+- La persona que la usa probó la versión 0.1.0 en su Chrome y funciona bien. No detalló qué casos vio: no cuenta como comprobación de ninguno de los puntos de «Sin comprobar».
 - Los selectores, en un anuncio real (5.3).
-- El orden dirección-contenido al hacer clic en otro video.
-- Observado por `dev` con la candidata anterior instalada en un Chrome normal, solo mirando (muestra chica; no prueba M-02):
-  - En 2 videos con anuncio previo, los anuncios terminaron en 1 a 2 s y la marca se fue antes de que apareciera el video elegido (1,5 y 1,7 s antes). En el momento en que se fue la marca, el `<video>` ya no tenía duración: el anuncio no seguía cargado, que es lo que haría falta para el caso (a).
-  - En 2 cambios de video sin recargar, provocados por código, la dirección cambió antes que el contenido (1,7 y 2,1 s antes): el orden contrario al del caso (b). Ninguno trajo anuncio.
-  - En uno de esos videos la pantalla quedó vacía unos 14 s después de los anuncios, antes de partir. QA lo explicó después: son dos tarjetas finales del anunciante, de 7 s cada una (ver «Tarjeta final del anunciante», más arriba).
-- Un patrocinio real saltado con la extensión cargada, en un Chromium aislado y sin sesión: mostró el aviso 3 segundos, consultó solo el prefijo y no arrastró tramos al pasar a otro video. Ese Chromium quedó cargando después del salto; ocurre igual sin la extensión, así que no se atribuye a ella.
+- Un patrocinio real saltado por `dev` con una versión anterior, en un Chromium aislado y sin sesión: mostró el aviso 3 segundos, consultó solo el prefijo y no arrastró tramos al pasar a otro video. Ese Chromium quedó cargando después del salto; ocurre igual sin la extensión, así que no se atribuye a ella.
 
 ### Comprobado solo en local
 
-- Todos los escenarios de la especificación (34 de 34), contra la imitación del reproductor.
-- Si el video elegido se adelanta por error y vuelve, sus patrocinios se saltan igual, una sola vez y con un solo aviso.
-- Todo M-02: que el video elegido vuelva con la marca demorada, y los tres casos aceptados.
+- Todos los escenarios de la especificación (36 de 36), contra la imitación del reproductor.
+- El plazo de un anuncio sin señal: silencio y «Omitir» en menos de 0,1 s, y adelanto en 2,0 a 2,1 s.
+- La devolución del video elegido cuando el salto a su final no termina nunca y la marca dura 2,5 o 3,5 s: vuelve en 0,81 s como máximo.
+- Con la marca demorada sobre el video elegido, sus patrocinios se saltan igual, una sola vez y con un solo aviso (18 de 18 casos).
+- Los tres casos aceptados (a), (b) y (c).
 - Transmisiones en vivo: QA informa que una transmisión real queda intacta y que un anuncio en vivo se salta. Su informe no precisa si ese anuncio era de YouTube, así que no se cuenta como prueba con anuncios reales.
 
 ### Sin comprobar
 
-- Que YouTube acepte la pulsación de «Omitir» hecha por código.
-- Que silenciar y adelantar termine un anuncio real, y que después vuelvan el sonido y la velocidad.
-- Cuánto tarda YouTube en quitar la marca cuando el anuncio aparece al cambiar de video sin recargar, y si alguna vez queda sobre el video elegido.
-- Que YouTube no pase al video siguiente cuando el elegido llega a su final, antes de que la extensión lo devuelva. No se pudo provocar.
-- Que la capa de anuncio nunca aparezca sobre el video elegido.
-- El salto de patrocinios y el aviso en Chrome normal, y el aviso en pantalla completa real.
-- Los límites (a), (b) y (c) de la marca demorada, en YouTube real.
+- **Con la versión 0.1.1:** un anuncio intermedio real, un patrocinio real, un Chrome normal (incluido el de la persona que la usa), y que se reponga una velocidad distinta de la normal. El anuncio intermedio y el patrocinio se vieron funcionar con 0.1.0. En el Chromium de pruebas no se pudo provocar un anuncio intermedio: YouTube mostró un error al avanzar a la mitad del video, también sin la extensión.
+- Un anuncio real sin señal: el plazo de 2,5 s solo está probado en local.
+- Una marca de anuncio que se demore sola sobre el video elegido: en YouTube real solo se probó simulándola.
+- Que YouTube acepte la pulsación de «Omitir» hecha por código en un anuncio. Los anuncios se cortaron, pero no se registró por cuál de las dos vías. En la tarjeta final no la acepta.
+- Un video que la persona tenía en silencio antes del anuncio, y con el volumen a la mitad.
+- Los límites (a), (b) y (c) en YouTube real: no se vieron, pero la muestra no permite descartarlos.
+- Que se salten los patrocinios de un video al que YouTube avanzó solo.
+- El aviso en pantalla completa real: en la prueba de QA el video no entró en pantalla completa.
+- El estado en pausa después de reiniciar Chrome, en un Chrome normal.
 - Los pasos de instalación uno por uno y el texto exacto de los botones de Chrome: la extensión está instalada en un Chrome normal, pero no se registró cómo. Tampoco el clic en el ícono de la barra ni Chrome 120, la versión mínima del manifiesto. Las pruebas usaron el Chromium de Playwright y abrieron la ventana como página.
 
 ## 12. Historial de cambios
@@ -545,3 +619,5 @@ Dos cosas que conviene saber al desarrollar:
 | 2026-12-26 | YT-SKIP E-02, E-03, M-01 | Salto de anuncios, salto de patrocinios con SponsorBlock desde un service worker, aviso, y protección del video elegido en las transiciones de anuncios. Se describen las interfaces y los flujos reales, las constantes, las pruebas con la imitación del reproductor y los límites conocidos. |
 | 2026-12-27 | YT-SKIP M-02 | El video elegido vuelve a su posición si se adelantó por error con la marca de anuncio demorada. Se agregan el selector de la capa de anuncio, cuatro constantes, las pruebas de demoras y relevos, tres casos límite aceptados y una observación de QA. Candidata `43e099e`. |
 | 2026-12-27 | YT-SKIP D-01 | Cierre sobre `43e099e`, validado por QA en local y probado en uso por la persona que la usa. Se actualiza el estado, se deja de citar la ruta de la especificación y se toman los pantallazos definitivos del manual. |
+| 2026-12-27 | YT-SKIP M-03 | Versión 0.1.1. Sin una señal de que es un anuncio no se adelanta de inmediato: el video elegido ya no se mueve con la marca demorada hasta 1500 ms, y un anuncio sin señal tarda hasta 2,5 s. La devolución de M-02 queda como respaldo y no depende de que el salto termine. Constante nueva `DURACION_SIN_SENAL`; `REINTENTO` pasa a 1250 ms desde la devolución. Pruebas nuevas en `senal.test.js`. Candidata `359544e`. |
+| 2026-12-27 | YT-SKIP D-01 | Segunda vuelta, sobre `359544e`. Se separa lo comprobado en YouTube real por versión, con las cifras de QA; se agregan la tarjeta final del anunciante, el anuncio sin señal, la segunda prueba intermitente y cómo se cuentan los plazos. |
