@@ -11,6 +11,13 @@
   // Volver a velocidad normal justo antes del anuncio es cosa del reproductor, no de la persona.
   const VELOCIDAD_ESTABLE = 100;
   const MARGEN_FINAL = 0.1;
+  // Con la marca puesta, nada distingue siempre al video elegido de otro anuncio. Un anuncio
+  // que llega al final deja su lugar (YouTube tardó unos 600 ms); si lo adelantado sigue ahí,
+  // o la marca se va sin que cambie, era el video elegido y se devuelve a donde estaba.
+  const ESPERA_RELEVO = 750;
+  const ESPERA_SIN_MARCA = 100;
+  // Si la marca sigue mucho después de devolverlo, sí era un anuncio lento: se adelanta otra vez.
+  const REINTENTO = 2000;
 
   const conocida = (duracion) => Number.isFinite(duracion) && duracion > 0;
 
@@ -32,6 +39,8 @@
     let visto = sinElegido;
     let previo = sinElegido;
     let anuncio = null;
+    // Último adelanto, hasta que el <video> cambie de contenido.
+    let adelanto = null;
 
     function anotar(video, id) {
       if (!conocida(video.duration)) return;
@@ -89,6 +98,46 @@
       if (video && video !== terminado.video) reponer(video, terminado);
     }
 
+    const mismoContenido = (video) => video === adelanto.video && video.currentSrc === adelanto.fuente
+      && mismaDuracion(video.duration, adelanto.duracion);
+
+    const enElFinal = (video) => video.currentTime >= video.duration - MARGEN_FINAL;
+
+    function adelantar(video) {
+      adelanto = {
+        video,
+        fuente: video.currentSrc,
+        duracion: video.duration,
+        posicion: video.currentTime,
+        enPausa: video.paused,
+        en: ahora(),
+        sinMarcaDesde: null,
+        reintento: Boolean(adelanto?.deshecho || adelanto?.reintento),
+        deshecho: false,
+      };
+      video.currentTime = video.duration;
+    }
+
+    function deshacerSiEraElElegido(video, conMarca) {
+      if (!adelanto || !video) return;
+      if (!mismoContenido(video)) {
+        adelanto = null;
+        return;
+      }
+      if (adelanto.deshecho) return;
+      if (conMarca) adelanto.sinMarcaDesde = null;
+      else adelanto.sinMarcaDesde ??= ahora();
+      const sigueAhi = conMarca
+        ? !adelanto.reintento && ahora() - adelanto.en >= ESPERA_RELEVO
+        : ahora() - adelanto.sinMarcaDesde >= ESPERA_SIN_MARCA;
+      if (!sigueAhi) return;
+      adelanto.deshecho = true;
+      if (!enElFinal(video)) return;
+      video.currentTime = adelanto.posicion;
+      // Al llegar al final, el navegador lo dejó en pausa.
+      if (!adelanto.enPausa && video.paused) video.play().catch(() => {});
+    }
+
     function pulsar(reproductor) {
       const boton = selectores.botonOmitir(reproductor);
       if (!boton || boton === anuncio?.pulsado) return;
@@ -102,7 +151,9 @@
     // «id» es el video que indica la página, o null fuera de ella.
     function revisar(reproductor, id = null) {
       const video = selectores.video(reproductor);
-      if (!selectores.anuncioInterrumpe(reproductor)) {
+      const conMarca = selectores.anuncioInterrumpe(reproductor);
+      deshacerSiEraElElegido(video, conMarca);
+      if (!conMarca) {
         terminar(video);
         if (video && !selectores.hayAnuncio(reproductor)) anotar(video, id);
         return;
@@ -122,17 +173,25 @@
       pulsar(reproductor);
       if (!anuncio) return;
 
-      const adelantar = debeAdelantar({
+      if (adelanto?.deshecho && ahora() - adelanto.en < REINTENTO) return;
+      const corresponde = debeAdelantar({
         duracion: video.duration,
         posicion: video.currentTime,
         duracionVideo: anuncio.duracionVideo,
         msDuracion: ahora() - anuncio.duracionDesde,
         msPulsacion: ahora() - anuncio.pulsadoEn,
       });
-      if (adelantar && !video.seeking) video.currentTime = video.duration;
+      if (corresponde && !video.seeking) adelantar(video);
     }
 
-    return { revisar, terminar: () => terminar(), enCurso: () => anuncio !== null };
+    return {
+      revisar,
+      terminar: () => {
+        adelanto = null;
+        terminar();
+      },
+      enCurso: () => anuncio !== null || (adelanto !== null && !adelanto.deshecho),
+    };
   }
 
   globalThis.YTSkip ??= {};

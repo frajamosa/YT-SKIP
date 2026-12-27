@@ -430,3 +430,69 @@ test('con otro video visto antes, el video elegido queda intacto aunque ningún 
     assert.equal(e.video.muted, false, nombre);
   }
 });
+
+// Correcciones M-02.
+
+// Agrega a la escena lo que hace falta para llegar al final y volver.
+function conFinal(e) {
+  e.video.paused = false;
+  e.video.play = () => { e.video.paused = false; return Promise.resolve(); };
+  e.alFinal = () => { if (e.video.posicion >= e.video.duration) e.video.paused = true; };
+  e.avanzar = (veces) => { for (let i = 0; i < veces; i += 1) { e.revisar(); e.alFinal(); } };
+  return e;
+}
+
+for (const marca of [500, 700, 1000, 1500]) {
+  test(`la marca sigue ${marca} ms sobre el video elegido: vuelve a donde empezaba en 1 segundo`, () => {
+    const e = conFinal(escena({ duracionVideo: NaN }));
+    e.anuncio(15);
+    e.avanzar(6);
+    e.adelantos.length = 0;
+    e.video.duration = 300;
+    e.video.posicion = 20;
+    e.video.paused = false;
+    e.avanzar(marca / 100);
+    e.clases.clear();
+    e.avanzar(30);
+    assert.deepEqual(e.adelantos.map(([, a]) => a), [300, 20]);
+    assert.ok(e.adelantos[1][0] - e.adelantos[0][0] <= 1000);
+    assert.deepEqual([e.video.paused, e.video.muted, e.salto.enCurso()], [false, false, false]);
+  });
+}
+
+test('un anuncio que demora en dejar su lugar se vuelve a adelantar una sola vez', () => {
+  const e = conFinal(escena());
+  e.anuncio(15);
+  e.avanzar(60);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [15, 0, 15]);
+});
+
+test('el anuncio deja su lugar después de la marca: no se devuelve', () => {
+  const e = conFinal(escena());
+  e.anuncio(15);
+  e.avanzar(6);
+  e.clases.clear();
+  e.avanzar(1);
+  e.finAnuncio();
+  e.avanzar(20);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [15]);
+});
+
+test('dos anuncios de igual duración, sin pausa entre ellos: se adelantan ambos', () => {
+  const e = conFinal(escena());
+  e.anuncio(15);
+  e.video.currentSrc = 'uno';
+  e.avanzar(9);
+  e.anuncio(15);
+  e.video.currentSrc = 'dos';
+  e.avanzar(7);
+  assert.deepEqual(e.adelantos.map(([, a]) => a), [15, 15]);
+});
+
+test('lo que estaba en pausa se devuelve en pausa', () => {
+  const e = conFinal(escena({ duracionVideo: NaN }));
+  e.anuncio(300);
+  e.video.paused = true;
+  e.revisar(20);
+  assert.deepEqual([e.adelantos.map(([, a]) => a), e.video.paused], [[300, 0], true]);
+});
