@@ -119,12 +119,17 @@
       && mismaDuracion(video.duration, otro.duracion);
 
     // La capa del anuncio aparece un instante después que él. Si ya estaba cuando llegó el
-    // contenido, puede ser la del anuncio anterior y no dice nada.
+    // contenido, puede ser la del anuncio anterior y no asegura nada.
     function mirarCapa(reproductor, video) {
       if (!mostrado || !mismoContenido(video, mostrado)) {
-        mostrado = { video, fuente: video.currentSrc, duracion: video.duration, sinCapa: false, suCapa: false };
+        mostrado = {
+          video, fuente: video.currentSrc, duracion: video.duration, sinCapa: false, suCapa: false,
+          // Al abrir la página, el anuncio y su capa suelen estar antes que la extensión.
+          capaAnterior: Boolean(mostrado?.capa),
+        };
       }
-      if (!selectores.capaAnuncio(reproductor)) mostrado.sinCapa = true;
+      mostrado.capa = selectores.capaAnuncio(reproductor);
+      if (!mostrado.capa) mostrado.sinCapa = true;
       else if (mostrado.sinCapa) mostrado.suCapa = true;
       if (adelanto && mostrado.suCapa) adelanto.conSuCapa = true;
     }
@@ -136,6 +141,9 @@
 
     // Si ya se conoce el video elegido, lo que dura distinto es un anuncio.
     const otroQueElElegido = (id) => id !== null && anuncio.elegido === id;
+
+    // Basta para adelantar: su capa, salvo que venga del contenido anterior.
+    const haySenal = (id) => mostrado.suCapa || (mostrado.capa && !mostrado.capaAnterior) || otroQueElElegido(id);
 
     function adelantar(video, id) {
       adelanto = {
@@ -149,7 +157,7 @@
         sinMarcaDesde: null,
         conSuCapa: mostrado.suCapa,
         otroQueElElegido: otroQueElElegido(id),
-        conSenal: mostrado.suCapa || otroQueElElegido(id),
+        conSenal: haySenal(id),
         reintento: Boolean(adelanto?.deshecho || adelanto?.reintento),
         deshecho: false,
         deshechoEn: null,
@@ -239,7 +247,7 @@
         duracionVideo: anuncio.duracionVideo,
         msDuracion: ahora() - anuncio.duracionDesde,
         msPulsacion: ahora() - anuncio.pulsadoEn,
-        conSenal: mostrado.suCapa || otroQueElElegido(id),
+        conSenal: haySenal(id),
       });
       if (corresponde && !video.seeking) adelantar(video, id);
     }

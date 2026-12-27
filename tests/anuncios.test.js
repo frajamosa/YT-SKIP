@@ -496,6 +496,23 @@ test('sin señal de anuncio: silencia de inmediato y adelanta entre 1,5 y 2,5 se
   assert.ok(demora > 1500 && demora <= 2500, `tardó ${demora} ms`);
 });
 
+test('la extensión llega cuando el anuncio y su capa ya están: se adelanta en 1 segundo', () => {
+  const casos = {
+    'al abrir la página': (e) => { e.salto = crearSaltoAnuncios({ ahora: () => e.reloj }); },
+    'la página estuvo detenida mientras llegaban': (e) => { e.anuncio(NaN); e.revisar(2); },
+  };
+  for (const [nombre, preparar] of Object.entries(casos)) {
+    const e = escena({ duracionVideo: NaN });
+    preparar(e);
+    e.anuncio(15);
+    e.capa = {};
+    const inicio = e.reloj;
+    e.revisar(10);
+    assert.deepEqual(e.adelantos.map(([, a]) => a), [15], nombre);
+    assert.ok(e.adelantos[0][0] - inicio < 1000, nombre);
+  }
+});
+
 test('el salto de un anuncio con señal no se completa nunca: igual se devuelve, más tarde', () => {
   const e = conFinal(escena());
   Object.defineProperty(e.video, 'seeking', { get: () => e.video.posicion >= e.video.duration });
